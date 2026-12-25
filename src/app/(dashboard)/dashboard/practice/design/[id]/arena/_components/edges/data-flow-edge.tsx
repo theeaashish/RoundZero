@@ -8,7 +8,10 @@ import {
 } from "@xyflow/react";
 import { X } from "lucide-react";
 import { memo, useCallback, useState } from "react";
-import type { ArchitectureEdgeData } from "@/lib/architecture-types";
+import {
+  ARCHITECTURE_LIMITS,
+  type ArchitectureEdgeData,
+} from "@/lib/architecture-types";
 import { cn } from "@/lib/utils";
 import { useLoadTestVisualization } from "../load-test/load-test-context";
 
@@ -177,6 +180,7 @@ function DataFlowEdgeComponent({
             <input
               // biome-ignore lint/a11y/noAutofocus: Autofocus required for inline editing
               autoFocus
+              maxLength={ARCHITECTURE_LIMITS.edgeLabel}
               value={draftLabel}
               onChange={(e) => setDraftLabel(e.target.value)}
               onBlur={commitLabel}
@@ -187,14 +191,15 @@ function DataFlowEdgeComponent({
                   setDraftLabel(currentLabel);
                 }
               }}
-              className="h-6 w-20 rounded-md border border-primary/40 bg-background px-1.5 text-[10px] font-medium text-foreground shadow-sm outline-none focus:ring-1 focus:ring-primary/40 text-center"
+              className="h-6 w-24 rounded-md border border-primary/40 bg-background px-1.5 text-[10px] font-medium text-foreground shadow-sm outline-none focus:ring-1 focus:ring-primary/40 text-center"
             />
           ) : (
             <button
               type="button"
               onClick={startEditing}
+              title={currentLabel || undefined}
               className={cn(
-                "flex cursor-pointer items-center gap-1 rounded-[6px] border px-2 py-0.5 text-[10.5px] font-medium transition-colors",
+                "flex max-w-[140px] cursor-pointer items-center gap-1 rounded-[6px] border px-2 py-0.5 text-[10.5px] font-medium transition-colors",
                 currentLabel
                   ? "border-border/80 bg-card text-foreground shadow-sm hover:border-primary/40"
                   : "border-transparent bg-transparent text-muted-foreground/60 hover:border-border/60 hover:bg-card hover:text-foreground",
@@ -203,7 +208,9 @@ function DataFlowEdgeComponent({
                   "border-border/60 bg-card text-muted-foreground",
               )}
             >
-              {currentLabel || (hovered || selected ? "Add label" : "")}
+              <span className="min-w-0 truncate">
+                {currentLabel || (hovered || selected ? "Add label" : "")}
+              </span>
             </button>
           )}
 

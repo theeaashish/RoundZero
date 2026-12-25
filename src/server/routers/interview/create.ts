@@ -4,6 +4,7 @@ import { z } from "zod";
 import { STORAGE_CONFIG } from "@/config/storage";
 import { assertInterviewQuotaAvailable } from "@/lib/billing/subscription";
 import db from "@/lib/prisma";
+import { FIELD_LIMITS } from "@/lib/zod-schemas/create-interview";
 import type { Context } from "@/server/orpc";
 import {
   experienceLevelSchema,
@@ -12,17 +13,28 @@ import {
 } from "./schemas";
 
 export const createInterviewInput = z.object({
-  jobTitle: z.string().min(1, "Job title is required"),
-  resumeText: z.string().min(1, "Resume text is required"),
+  jobTitle: z
+    .string()
+    .trim()
+    .min(FIELD_LIMITS.jobTitle.min, "Job title is required")
+    .max(FIELD_LIMITS.jobTitle.max),
+  resumeText: z
+    .string()
+    .min(FIELD_LIMITS.resumeText.min, "Resume text is required")
+    .max(FIELD_LIMITS.resumeText.max),
   type: interviewTypeSchema,
   includeDSA: z.boolean(),
   experienceLevel: experienceLevelSchema,
-  techStack: z.string().optional(),
-  resumeKey: z.string().optional(),
-  resumeFilename: z.string().optional(),
-  resumeId: z.string().optional(),
-  companyName: z.string().optional(),
-  jobDescription: z.string().optional(),
+  techStack: z.string().trim().max(FIELD_LIMITS.techStack.max).optional(),
+  resumeKey: z.string().max(512).optional(),
+  resumeFilename: z.string().max(255).optional(),
+  resumeId: z.string().max(128).optional(),
+  companyName: z.string().trim().max(FIELD_LIMITS.companyName.max).optional(),
+  jobDescription: z
+    .string()
+    .trim()
+    .max(FIELD_LIMITS.jobDescription.max)
+    .optional(),
 });
 
 export async function createInterview({

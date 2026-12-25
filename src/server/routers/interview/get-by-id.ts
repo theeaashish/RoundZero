@@ -11,7 +11,7 @@ import {
 } from "./service";
 
 export const getInterviewByIdInput = z.object({
-  id: z.string().min(1, "Interview ID is required"),
+  id: z.string().trim().min(1, "Interview ID is required").max(128),
 });
 
 export async function getInterviewById({

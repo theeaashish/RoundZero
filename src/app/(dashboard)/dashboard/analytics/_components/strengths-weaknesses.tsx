@@ -162,7 +162,9 @@ export function StrengthsWeaknesses({
                     currentMeta.dot,
                   )}
                 />
-                <span className="min-w-0">{item}</span>
+                <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                  {item}
+                </span>
               </li>
             ))}
           </ul>

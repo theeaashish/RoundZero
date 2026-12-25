@@ -17,7 +17,7 @@ import {
 import type { Context } from "@/server/orpc";
 
 export const evaluateArchitectureInput = z.object({
-  problemId: z.string(),
+  problemId: z.string().trim().min(1).max(128),
   nodes: architectureCanvasSchema.shape.nodes,
   edges: architectureCanvasSchema.shape.edges,
 });

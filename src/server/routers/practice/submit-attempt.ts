@@ -1,16 +1,17 @@
 import { ORPCError } from "@orpc/client";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { architectureEvaluationSchema } from "@/lib/architecture-evaluation";
 import { architectureCanvasSchema } from "@/lib/architecture-types";
 import { assertFeatureAccess } from "@/lib/billing/subscription";
 import db from "@/lib/prisma";
 import type { Context } from "@/server/orpc";
 
 export const submitAttemptInput = z.object({
-  problemId: z.string(),
+  problemId: z.string().trim().min(1).max(128),
   architectureJson: architectureCanvasSchema,
-  aiFeedback: z.any().optional(),
-  score: z.number().optional(),
+  aiFeedback: architectureEvaluationSchema.optional(),
+  score: z.number().finite().min(0).max(100).optional(),
 });
 
 export async function submitAttempt({
@@ -38,7 +39,9 @@ export async function submitAttempt({
         where: { id: existing.id },
         data: {
           architectureJson: architectureJson ?? existing.architectureJson,
-          aiFeedback: input.aiFeedback ?? existing.aiFeedback,
+          ...(input.aiFeedback !== undefined
+            ? { aiFeedback: input.aiFeedback }
+            : {}),
           score: input.score ?? existing.score,
         },
       });

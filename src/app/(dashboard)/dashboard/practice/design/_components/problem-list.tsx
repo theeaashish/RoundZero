@@ -100,6 +100,7 @@ export function ProblemList({ initialData }: ProblemListProps) {
           <input
             type="search"
             value={search}
+            maxLength={200}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search key-value store, cache..."
             aria-label="Search system design prompts"

@@ -49,7 +49,7 @@ export const createInterviewSchema = z.object({
     .trim()
     .optional(),
 
-  resumeId: z.string().optional(),
+  resumeId: z.string().max(128).optional(),
 
   companyName: z
     .string()

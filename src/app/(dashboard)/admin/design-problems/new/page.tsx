@@ -53,6 +53,73 @@ import {
   systemDesignProblemSchema,
 } from "@/lib/validations/practice";
 
+const ADMIN_FIELD_LIMITS = {
+  topic: 100,
+  prompt: 2000,
+  genScenario: 1000,
+  title: 120,
+  description: 3000,
+  companyContext: 600,
+  scenario: 600,
+  scaleValue: 120,
+  durationMin: 30,
+  durationMax: 90,
+  listItem: 240,
+  tagItem: 40,
+  regionItem: 60,
+  complianceItem: 80,
+  functionalFocusMax: 10,
+  nonFunctionalFocusMax: 10,
+  functionalReqsMax: 15,
+  nonFunctionalReqsMax: 15,
+  inScopeMax: 8,
+  outOfScopeMax: 6,
+  tagsMax: 8,
+  architectureConsiderationsMax: 10,
+  followUpsMax: 8,
+  primaryRegionsMax: 5,
+  complianceMax: 6,
+  mustHaveComponentsMax: 8,
+  bonusPointsMax: 6,
+  redFlagsMax: 6,
+} as const;
+
+function getArrayError(error: unknown): string | undefined {
+  if (!error || typeof error !== "object") return undefined;
+  const candidate = error as {
+    message?: unknown;
+    root?: { message?: unknown };
+  };
+  if (typeof candidate.message === "string" && candidate.message.length > 0) {
+    return candidate.message;
+  }
+  if (
+    typeof candidate.root?.message === "string" &&
+    candidate.root.message.length > 0
+  ) {
+    return candidate.root.message;
+  }
+  if (Array.isArray(error)) {
+    for (const item of error) {
+      if (item && typeof item === "object" && "message" in item) {
+        const msg = (item as { message?: unknown }).message;
+        if (typeof msg === "string" && msg.length > 0) {
+          return msg;
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
+function clampDuration(value: number | undefined): number {
+  if (value === undefined || Number.isNaN(value)) return 45;
+  return Math.min(
+    ADMIN_FIELD_LIMITS.durationMax,
+    Math.max(ADMIN_FIELD_LIMITS.durationMin, Math.round(value)),
+  );
+}
+
 const TOPIC_SEEDS = [
   {
     label: "Pastebin service",
@@ -363,6 +430,7 @@ export default function NewDesignProblemPage() {
                     <FormControl>
                       <Input
                         autoComplete="off"
+                        maxLength={ADMIN_FIELD_LIMITS.topic}
                         className="h-10 rounded-[9px] text-[14px]"
                         placeholder="e.g. Design a distributed rate limiter"
                         {...field}
@@ -420,6 +488,7 @@ export default function NewDesignProblemPage() {
                     <FormControl>
                       <Textarea
                         rows={3}
+                        maxLength={ADMIN_FIELD_LIMITS.prompt}
                         className="cmdk-scroll rounded-[9px] text-[13.5px]"
                         placeholder="Emphasize specific trade-offs, failure modes, or API guarantees."
                         {...field}
@@ -460,10 +529,15 @@ export default function NewDesignProblemPage() {
                       <FormControl>
                         <Input
                           type="number"
-                          min={30}
-                          max={90}
+                          min={ADMIN_FIELD_LIMITS.durationMin}
+                          max={ADMIN_FIELD_LIMITS.durationMax}
                           className="h-9 rounded-[8px] tabular-nums"
-                          value={Number.isNaN(field.value) ? "" : field.value}
+                          value={
+                            field.value === undefined ||
+                            Number.isNaN(field.value)
+                              ? ""
+                              : field.value
+                          }
                           onChange={(event) => {
                             const raw = event.target.value;
                             field.onChange(
@@ -471,9 +545,7 @@ export default function NewDesignProblemPage() {
                             );
                           }}
                           onBlur={() => {
-                            if (Number.isNaN(field.value)) {
-                              field.onChange(45);
-                            }
+                            field.onChange(clampDuration(field.value));
                             field.onBlur();
                           }}
                         />
@@ -521,6 +593,7 @@ export default function NewDesignProblemPage() {
                           <FormControl>
                             <Textarea
                               rows={3}
+                              maxLength={ADMIN_FIELD_LIMITS.genScenario}
                               className="rounded-[8px]"
                               placeholder="Describe the launch scenario or business constraint."
                               {...field}
@@ -547,6 +620,7 @@ export default function NewDesignProblemPage() {
                           </FormLabel>
                           <FormControl>
                             <Input
+                              maxLength={ADMIN_FIELD_LIMITS.scaleValue}
                               className="h-9 rounded-[8px]"
                               placeholder="e.g. 8M DAU"
                               {...field}
@@ -566,6 +640,7 @@ export default function NewDesignProblemPage() {
                           </FormLabel>
                           <FormControl>
                             <Input
+                              maxLength={ADMIN_FIELD_LIMITS.scaleValue}
                               className="h-9 rounded-[8px]"
                               placeholder="e.g. 35k RPS peak"
                               {...field}
@@ -585,6 +660,7 @@ export default function NewDesignProblemPage() {
                           </FormLabel>
                           <FormControl>
                             <Input
+                              maxLength={ADMIN_FIELD_LIMITS.scaleValue}
                               className="h-9 rounded-[8px]"
                               placeholder="e.g. 90:10"
                               {...field}
@@ -604,6 +680,7 @@ export default function NewDesignProblemPage() {
                           </FormLabel>
                           <FormControl>
                             <Input
+                              maxLength={ADMIN_FIELD_LIMITS.scaleValue}
                               className="h-9 rounded-[8px]"
                               placeholder="e.g. P95 < 200ms"
                               {...field}
@@ -623,6 +700,7 @@ export default function NewDesignProblemPage() {
                           </FormLabel>
                           <FormControl>
                             <Input
+                              maxLength={ADMIN_FIELD_LIMITS.scaleValue}
                               className="h-9 rounded-[8px]"
                               placeholder="e.g. 99.95%"
                               {...field}
@@ -658,6 +736,11 @@ export default function NewDesignProblemPage() {
                       }
                       addLabel="Add focus item"
                       placeholder="e.g. Short URL generation, TTL cleanup"
+                      maxItems={ADMIN_FIELD_LIMITS.functionalFocusMax}
+                      maxItemLength={ADMIN_FIELD_LIMITS.listItem}
+                      error={getArrayError(
+                        genForm.formState.errors.functionalFocus,
+                      )}
                     />
                     <EditableStringList
                       label="Non-functional focus"
@@ -670,6 +753,11 @@ export default function NewDesignProblemPage() {
                       }
                       addLabel="Add constraint"
                       placeholder="e.g. Multi-region failover, rate limiting"
+                      maxItems={ADMIN_FIELD_LIMITS.nonFunctionalFocusMax}
+                      maxItemLength={ADMIN_FIELD_LIMITS.listItem}
+                      error={getArrayError(
+                        genForm.formState.errors.nonFunctionalFocus,
+                      )}
                     />
                   </div>
                 </div>
@@ -746,7 +834,11 @@ export default function NewDesignProblemPage() {
                               Problem title
                             </FormLabel>
                             <FormControl>
-                              <Input className="h-9 rounded-[8px]" {...field} />
+                              <Input
+                                maxLength={ADMIN_FIELD_LIMITS.title}
+                                className="h-9 rounded-[8px]"
+                                {...field}
+                              />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -764,6 +856,7 @@ export default function NewDesignProblemPage() {
                             <FormControl>
                               <Textarea
                                 rows={5}
+                                maxLength={ADMIN_FIELD_LIMITS.description}
                                 className="rounded-[8px]"
                                 {...field}
                               />
@@ -784,6 +877,7 @@ export default function NewDesignProblemPage() {
                             <FormControl>
                               <Textarea
                                 rows={4}
+                                maxLength={ADMIN_FIELD_LIMITS.companyContext}
                                 className="rounded-[8px]"
                                 {...field}
                               />
@@ -804,6 +898,7 @@ export default function NewDesignProblemPage() {
                             <FormControl>
                               <Textarea
                                 rows={4}
+                                maxLength={ADMIN_FIELD_LIMITS.scenario}
                                 className="rounded-[8px]"
                                 {...field}
                               />
@@ -843,8 +938,8 @@ export default function NewDesignProblemPage() {
                             <FormControl>
                               <Input
                                 type="number"
-                                min={30}
-                                max={90}
+                                min={ADMIN_FIELD_LIMITS.durationMin}
+                                max={ADMIN_FIELD_LIMITS.durationMax}
                                 className="h-9 rounded-[8px] tabular-nums"
                                 value={
                                   Number.isNaN(field.value) ? "" : field.value
@@ -856,9 +951,7 @@ export default function NewDesignProblemPage() {
                                   );
                                 }}
                                 onBlur={() => {
-                                  if (Number.isNaN(field.value)) {
-                                    field.onChange(45);
-                                  }
+                                  field.onChange(clampDuration(field.value));
                                   field.onBlur();
                                 }}
                               />
@@ -882,6 +975,9 @@ export default function NewDesignProblemPage() {
                       }
                       addLabel="Add tag"
                       placeholder="e.g. sharding"
+                      maxItems={ADMIN_FIELD_LIMITS.tagsMax}
+                      maxItemLength={ADMIN_FIELD_LIMITS.tagItem}
+                      error={getArrayError(saveForm.formState.errors.tags)}
                     />
                   </section>
                 </TabsContent>
@@ -900,6 +996,11 @@ export default function NewDesignProblemPage() {
                         }
                         addLabel="Add requirement"
                         placeholder="e.g. Users can publish content"
+                        maxItems={ADMIN_FIELD_LIMITS.functionalReqsMax}
+                        maxItemLength={ADMIN_FIELD_LIMITS.listItem}
+                        error={getArrayError(
+                          saveForm.formState.errors.functionalReqs,
+                        )}
                       />
                     }
                     right={
@@ -914,6 +1015,11 @@ export default function NewDesignProblemPage() {
                         }
                         addLabel="Add constraint"
                         placeholder="e.g. P99 read latency under 400ms"
+                        maxItems={ADMIN_FIELD_LIMITS.nonFunctionalReqsMax}
+                        maxItemLength={ADMIN_FIELD_LIMITS.listItem}
+                        error={getArrayError(
+                          saveForm.formState.errors.nonFunctionalReqs,
+                        )}
                       />
                     }
                   />
@@ -931,6 +1037,9 @@ export default function NewDesignProblemPage() {
                         }
                         addLabel="Add in-scope item"
                         placeholder="e.g. API design and data model"
+                        maxItems={ADMIN_FIELD_LIMITS.inScopeMax}
+                        maxItemLength={ADMIN_FIELD_LIMITS.listItem}
+                        error={getArrayError(saveForm.formState.errors.inScope)}
                       />
                     }
                     right={
@@ -945,6 +1054,11 @@ export default function NewDesignProblemPage() {
                         }
                         addLabel="Add exclusion"
                         placeholder="e.g. Billing system"
+                        maxItems={ADMIN_FIELD_LIMITS.outOfScopeMax}
+                        maxItemLength={ADMIN_FIELD_LIMITS.listItem}
+                        error={getArrayError(
+                          saveForm.formState.errors.outOfScope,
+                        )}
                       />
                     }
                   />
@@ -966,6 +1080,13 @@ export default function NewDesignProblemPage() {
                         }
                         addLabel="Add consideration"
                         placeholder="e.g. Cache invalidation strategy"
+                        maxItems={
+                          ADMIN_FIELD_LIMITS.architectureConsiderationsMax
+                        }
+                        maxItemLength={ADMIN_FIELD_LIMITS.listItem}
+                        error={getArrayError(
+                          saveForm.formState.errors.architectureConsiderations,
+                        )}
                       />
                     }
                     right={
@@ -980,6 +1101,11 @@ export default function NewDesignProblemPage() {
                         }
                         addLabel="Add follow-up"
                         placeholder="e.g. Traffic spikes 10x during live events"
+                        maxItems={ADMIN_FIELD_LIMITS.followUpsMax}
+                        maxItemLength={ADMIN_FIELD_LIMITS.listItem}
+                        error={getArrayError(
+                          saveForm.formState.errors.followUps,
+                        )}
                       />
                     }
                   />
@@ -1060,6 +1186,12 @@ export default function NewDesignProblemPage() {
                         }
                         addLabel="Add region"
                         placeholder="e.g. us-west-2"
+                        maxItems={ADMIN_FIELD_LIMITS.primaryRegionsMax}
+                        maxItemLength={ADMIN_FIELD_LIMITS.regionItem}
+                        error={getArrayError(
+                          saveForm.formState.errors.scaleProfile
+                            ?.primaryRegions,
+                        )}
                       />
                     }
                     right={
@@ -1074,6 +1206,11 @@ export default function NewDesignProblemPage() {
                         }
                         addLabel="Add compliance item"
                         placeholder="e.g. SOC 2"
+                        maxItems={ADMIN_FIELD_LIMITS.complianceMax}
+                        maxItemLength={ADMIN_FIELD_LIMITS.complianceItem}
+                        error={getArrayError(
+                          saveForm.formState.errors.scaleProfile?.compliance,
+                        )}
                       />
                     }
                   />
@@ -1097,6 +1234,12 @@ export default function NewDesignProblemPage() {
                         }
                         addLabel="Add must-have"
                         placeholder="e.g. Read cache or CDN"
+                        maxItems={ADMIN_FIELD_LIMITS.mustHaveComponentsMax}
+                        maxItemLength={ADMIN_FIELD_LIMITS.listItem}
+                        error={getArrayError(
+                          saveForm.formState.errors.evaluationRubric
+                            ?.mustHaveComponents,
+                        )}
                       />
                     }
                     right={
@@ -1115,6 +1258,12 @@ export default function NewDesignProblemPage() {
                         }
                         addLabel="Add bonus item"
                         placeholder="e.g. Clear hot-key mitigation"
+                        maxItems={ADMIN_FIELD_LIMITS.bonusPointsMax}
+                        maxItemLength={ADMIN_FIELD_LIMITS.listItem}
+                        error={getArrayError(
+                          saveForm.formState.errors.evaluationRubric
+                            ?.bonusPoints,
+                        )}
                       />
                     }
                   />
@@ -1131,6 +1280,11 @@ export default function NewDesignProblemPage() {
                       }
                       addLabel="Add red flag"
                       placeholder="e.g. Single write primary with no failover"
+                      maxItems={ADMIN_FIELD_LIMITS.redFlagsMax}
+                      maxItemLength={ADMIN_FIELD_LIMITS.listItem}
+                      error={getArrayError(
+                        saveForm.formState.errors.evaluationRubric?.redFlags,
+                      )}
                     />
                   </section>
                 </TabsContent>
@@ -1199,9 +1353,11 @@ export default function NewDesignProblemPage() {
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between py-2.5">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-medium text-foreground tabular-nums">{value}</dd>
+    <div className="flex items-center justify-between gap-3 py-2.5">
+      <dt className="shrink-0 text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-end font-medium text-foreground tabular-nums break-words [overflow-wrap:anywhere]">
+        {value}
+      </dd>
     </div>
   );
 }
@@ -1215,10 +1371,10 @@ function TwoColumnLists({
 }) {
   return (
     <section className="grid gap-5 lg:grid-cols-2">
-      <div className="rounded-[16px] border border-border/80 bg-card p-5 sm:p-6">
+      <div className="min-w-0 rounded-[16px] border border-border/80 bg-card p-5 sm:p-6">
         {left}
       </div>
-      <div className="rounded-[16px] border border-border/80 bg-card p-5 sm:p-6">
+      <div className="min-w-0 rounded-[16px] border border-border/80 bg-card p-5 sm:p-6">
         {right}
       </div>
     </section>
@@ -1232,6 +1388,9 @@ function EditableStringList({
   onChange,
   addLabel,
   placeholder,
+  maxItems,
+  maxItemLength,
+  error,
 }: {
   label: string;
   description: string;
@@ -1239,6 +1398,9 @@ function EditableStringList({
   onChange: (values: string[]) => void;
   addLabel: string;
   placeholder: string;
+  maxItems: number;
+  maxItemLength: number;
+  error?: string;
 }) {
   const [rowIds, setRowIds] = useState<string[]>(() =>
     values.map(() => crypto.randomUUID()),
@@ -1247,16 +1409,17 @@ function EditableStringList({
     rowIds.length === values.length
       ? rowIds
       : values.map((_, index) => rowIds[index] ?? `row-${index}`);
+  const atLimit = values.length >= maxItems;
 
   return (
-    <div className="space-y-3.5">
+    <div className="min-w-0 space-y-3.5">
       <div className="space-y-0.5">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-[13.5px] font-semibold text-foreground">
             {label}
           </h3>
           <span className="text-[12px] font-medium text-muted-foreground tabular-nums">
-            {values.filter(Boolean).length}
+            {values.filter(Boolean).length} / {maxItems}
           </span>
         </div>
         <p className="text-[12.5px] text-muted-foreground">{description}</p>
@@ -1267,6 +1430,7 @@ function EditableStringList({
           <div key={stableIds[index]} className="flex items-center gap-1.5">
             <Input
               value={value}
+              maxLength={maxItemLength}
               onChange={(event) => {
                 const next = [...values];
                 next[index] = event.target.value;
@@ -1294,9 +1458,17 @@ function EditableStringList({
         ))}
       </div>
 
+      {error ? (
+        <p role="alert" className="text-[12.5px] font-medium text-destructive">
+          {error}
+        </p>
+      ) : null}
+
       <button
         type="button"
+        disabled={atLimit}
         onClick={() => {
+          if (atLimit) return;
           setRowIds((prev) => {
             const synced = values.map(
               (_, index) => prev[index] ?? crypto.randomUUID(),
@@ -1305,10 +1477,10 @@ function EditableStringList({
           });
           onChange([...values, ""]);
         }}
-        className="inline-flex h-8.5 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-dashed border-border bg-transparent text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="inline-flex h-8.5 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-dashed border-border bg-transparent text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
       >
         <Plus className="size-3.5" />
-        {addLabel}
+        {atLimit ? `Limit reached (${maxItems})` : addLabel}
       </button>
     </div>
   );
@@ -1370,7 +1542,11 @@ function NestedTextField<TFieldValues extends FieldValues>({
         <FormItem>
           <FormLabel className="text-[13px] font-medium">{label}</FormLabel>
           <FormControl>
-            <Input className="h-9 rounded-[8px] text-[13px]" {...field} />
+            <Input
+              maxLength={ADMIN_FIELD_LIMITS.scaleValue}
+              className="h-9 rounded-[8px] text-[13px]"
+              {...field}
+            />
           </FormControl>
           <FormMessage />
         </FormItem>

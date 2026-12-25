@@ -62,6 +62,7 @@ export function NodeSidebar() {
           <input
             type="text"
             value={search}
+            maxLength={200}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Find component..."
             aria-label="Filter architecture components"

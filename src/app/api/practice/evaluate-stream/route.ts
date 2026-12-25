@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { architectureCanvasSchema } from "@/lib/architecture-types";
 import { auth } from "@/lib/auth";
 import { assertFeatureAccess } from "@/lib/billing/subscription";
 import { logger } from "@/lib/logger";
@@ -5,6 +7,12 @@ import {
   architectureEvaluationService,
   DomainError,
 } from "@/lib/services/architecture-evaluation-service";
+
+const evaluateStreamInputSchema = z.object({
+  problemId: z.string().trim().min(1).max(128),
+  nodes: architectureCanvasSchema.shape.nodes,
+  edges: architectureCanvasSchema.shape.edges,
+});
 
 export async function POST(req: Request) {
   try {
@@ -23,18 +31,18 @@ export async function POST(req: Request) {
       });
     }
 
-    const body = await req.json();
-    const { problemId, nodes, edges } = body ?? {};
+    const body = await req.json().catch(() => null);
+    const parsed = evaluateStreamInputSchema.safeParse(body);
 
-    if (!problemId || !Array.isArray(nodes) || !Array.isArray(edges)) {
+    if (!parsed.success) {
       return new Response("Invalid request payload", { status: 400 });
     }
 
     return await architectureEvaluationService.streamEvaluation({
       userId: session.user.id,
-      problemId,
-      nodes,
-      edges,
+      problemId: parsed.data.problemId,
+      nodes: parsed.data.nodes,
+      edges: parsed.data.edges,
       abortSignal: req.signal,
     });
   } catch (error) {
@@ -51,6 +59,6 @@ export async function POST(req: Request) {
       error instanceof Error ? error.message : "Internal Server Error";
     logger.error("API_EVALUATE_STREAM_ERROR", { error: errorMessage });
 
-    return new Response(errorMessage, { status: 500 });
+    return new Response("Internal Server Error", { status: 500 });
   }
 }

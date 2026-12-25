@@ -62,7 +62,7 @@ export function InterviewSummary({
         <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">
           Summary
         </h2>
-        <p className="max-w-[78ch] text-[14.5px] leading-[1.65] text-foreground/90">
+        <p className="min-w-0 max-w-[78ch] break-words text-[14.5px] leading-[1.65] text-foreground/90 [overflow-wrap:anywhere]">
           {summary}
         </p>
 
@@ -71,7 +71,7 @@ export function InterviewSummary({
             {techStack.map((tech) => (
               <span
                 key={tech}
-                className="rounded-md bg-muted px-2 py-0.5 text-[12px] font-medium text-muted-foreground"
+                className="max-w-full truncate rounded-md bg-muted px-2 py-0.5 text-[12px] font-medium text-muted-foreground"
               >
                 {tech}
               </span>

@@ -13,7 +13,7 @@ export const contract = {
     .input(
       z
         .object({
-          message: z.string().optional(),
+          message: z.string().max(200).optional(),
         })
         .optional()
         .default({}),

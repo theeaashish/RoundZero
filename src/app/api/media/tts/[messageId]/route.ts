@@ -1,4 +1,5 @@
 import { HeadObjectCommand } from "@aws-sdk/client-s3";
+import { z } from "zod";
 import { STORAGE_CONFIG } from "@/config/storage";
 import db from "@/lib/prisma";
 import { S3 } from "@/lib/s3-client";
@@ -48,6 +49,8 @@ async function resolveAudioKey(
   return null;
 }
 
+const messageIdSchema = z.string().trim().min(1).max(128);
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ messageId: string }> },
@@ -59,6 +62,9 @@ export async function GET(
   }
 
   const { messageId } = await params;
+  if (!messageIdSchema.safeParse(messageId).success) {
+    return new Response("Invalid message ID", { status: 400 });
+  }
   const message = await db.message.findFirst({
     where: {
       id: messageId,

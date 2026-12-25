@@ -7,7 +7,7 @@ import { S3 } from "@/lib/s3-client";
 import type { Context } from "@/server/orpc";
 
 export const deleteFileInput = z.object({
-  key: z.string().min(1),
+  key: z.string().min(1).max(512),
 });
 
 export async function deleteFile({

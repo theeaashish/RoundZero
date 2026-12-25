@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  ARCHITECTURE_LIMITS,
   type ArchitectureEdgeData,
   type ArchitectureNodeData,
   DEPLOYMENT_TIER_OPTIONS,
@@ -96,6 +97,7 @@ export function NodeInspector({
             <InspectorField label="Flow label">
               <Input
                 className="h-8.5 rounded-[8px] text-[13px]"
+                maxLength={ARCHITECTURE_LIMITS.edgeLabel}
                 value={selectedEdge.data?.label ?? ""}
                 onChange={(event) =>
                   onUpdateEdge(selectedEdge.id, { label: event.target.value })
@@ -107,6 +109,7 @@ export function NodeInspector({
             <InspectorField label="Protocol">
               <Input
                 className="h-8.5 rounded-[8px] text-[13px]"
+                maxLength={ARCHITECTURE_LIMITS.edgeProtocol}
                 value={selectedEdge.data?.protocol ?? ""}
                 onChange={(event) =>
                   onUpdateEdge(selectedEdge.id, {
@@ -142,6 +145,7 @@ export function NodeInspector({
             <InspectorField label="Notes">
               <Textarea
                 rows={3}
+                maxLength={ARCHITECTURE_LIMITS.edgeNotes}
                 className="rounded-[8px] text-[12.5px]"
                 value={selectedEdge.data?.notes ?? ""}
                 onChange={(event) =>
@@ -194,6 +198,7 @@ function NodeInspectorForm({
       <InspectorField label="Label">
         <Input
           className="h-8.5 rounded-[8px] text-[13px]"
+          maxLength={ARCHITECTURE_LIMITS.nodeLabel}
           value={selectedNode.data.label}
           onChange={(event) =>
             onUpdateNode(selectedNode.id, { label: event.target.value })
@@ -210,6 +215,7 @@ function NodeInspectorForm({
       <InspectorField label="Technology">
         <Input
           className="h-8.5 rounded-[8px] text-[13px]"
+          maxLength={ARCHITECTURE_LIMITS.nodeTechnology}
           value={selectedNode.data.technology ?? ""}
           onChange={(event) =>
             onUpdateNode(selectedNode.id, {
@@ -224,8 +230,8 @@ function NodeInspectorForm({
         <InspectorField label="Instances">
           <Input
             type="number"
-            min={1}
-            max={999}
+            min={ARCHITECTURE_LIMITS.minInstances}
+            max={ARCHITECTURE_LIMITS.maxInstances}
             step={1}
             className="h-8.5 rounded-[8px] text-[13px] tabular-nums"
             value={displayInstances}
@@ -235,15 +241,27 @@ function NodeInspectorForm({
               if (raw === "") return;
               const parsed = Number(raw);
               if (Number.isFinite(parsed)) {
-                const clamped = Math.min(999, Math.max(1, Math.round(parsed)));
+                const clamped = Math.min(
+                  ARCHITECTURE_LIMITS.maxInstances,
+                  Math.max(
+                    ARCHITECTURE_LIMITS.minInstances,
+                    Math.round(parsed),
+                  ),
+                );
                 onUpdateNode(selectedNode.id, { instances: clamped });
               }
             }}
             onBlur={() => {
               const parsed = Number(displayInstances);
               const clamped = Number.isFinite(parsed)
-                ? Math.min(999, Math.max(1, Math.round(parsed)))
-                : 1;
+                ? Math.min(
+                    ARCHITECTURE_LIMITS.maxInstances,
+                    Math.max(
+                      ARCHITECTURE_LIMITS.minInstances,
+                      Math.round(parsed),
+                    ),
+                  )
+                : ARCHITECTURE_LIMITS.minInstances;
               setInstancesDraft(null);
               onUpdateNode(selectedNode.id, { instances: clamped });
             }}
@@ -298,6 +316,7 @@ function NodeInspectorForm({
       <InspectorField label="Capacity">
         <Input
           className="h-8.5 rounded-[8px] text-[13px]"
+          maxLength={ARCHITECTURE_LIMITS.nodeCapacity}
           value={selectedNode.data.capacity ?? ""}
           onChange={(event) =>
             onUpdateNode(selectedNode.id, {
@@ -311,6 +330,7 @@ function NodeInspectorForm({
       <InspectorField label="Design notes">
         <Textarea
           rows={3}
+          maxLength={ARCHITECTURE_LIMITS.nodeNotes}
           className="rounded-[8px] text-[12.5px]"
           value={selectedNode.data.notes ?? ""}
           onChange={(event) =>

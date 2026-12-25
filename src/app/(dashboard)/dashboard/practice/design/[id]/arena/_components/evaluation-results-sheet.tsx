@@ -125,7 +125,7 @@ export function EvaluationResultsSheet({
               {/* Summary */}
               <section className="rounded-[14px] bg-muted/50 px-5 py-4">
                 {evaluation.summary ? (
-                  <p className="max-w-[74ch] text-[14px] leading-relaxed text-foreground">
+                  <p className="max-w-[74ch] min-w-0 break-words [overflow-wrap:anywhere] text-[14px] leading-relaxed text-foreground">
                     {evaluation.summary}
                   </p>
                 ) : (
@@ -319,7 +319,7 @@ function FeedbackList({
               aria-hidden="true"
               className={cn("mt-2 size-1.5 shrink-0 rounded-full", dotClass)}
             />
-            <span className="text-[13.5px] leading-relaxed text-foreground">
+            <span className="min-w-0 break-words [overflow-wrap:anywhere] text-[13.5px] leading-relaxed text-foreground">
               {item}
             </span>
           </li>

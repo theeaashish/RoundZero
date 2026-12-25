@@ -14,10 +14,10 @@ import {
 } from "./service";
 
 export const chatInput = z.object({
-  interviewId: z.string().min(1, "Interview ID is required"),
-  message: z.string().min(1, "Message is required"),
-  codeSnippet: z.string().optional(),
-  language: z.string().optional(),
+  interviewId: z.string().trim().min(1, "Interview ID is required").max(128),
+  message: z.string().trim().min(1, "Message is required").max(10_000),
+  codeSnippet: z.string().max(50_000).optional(),
+  language: z.string().trim().max(100).optional(),
 });
 
 export async function chat({

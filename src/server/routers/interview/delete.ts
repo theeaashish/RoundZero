@@ -5,7 +5,7 @@ import db from "@/lib/prisma";
 import type { Context } from "@/server/orpc";
 
 export const deleteInterviewInput = z.object({
-  id: z.string().min(1, "Interview ID is required"),
+  id: z.string().trim().min(1, "Interview ID is required").max(128),
 });
 
 export async function deleteInterview({

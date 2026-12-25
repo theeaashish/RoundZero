@@ -32,7 +32,10 @@ export function ContextDisclosure({ form }: ContextDisclosureProps) {
     (jobDescValue ?? "").trim().length > 0;
   const [expanded, setExpanded] = useState(hasContent);
 
+  const companyNameLen = (companyNameValue ?? "").length;
   const jobDescLen = (jobDescValue ?? "").length;
+  const showCompanyCount =
+    companyNameLen >= Math.floor(FIELD_LIMITS.companyName.max * 0.8);
   const summaryLabel = (companyNameValue ?? "").trim()
     ? `${(companyNameValue ?? "").trim()}${jobDescLen > 0 ? " · JD attached" : ""}`
     : jobDescLen > 0
@@ -52,11 +55,11 @@ export function ContextDisclosure({ form }: ContextDisclosureProps) {
         onClick={() => setExpanded((prev) => !prev)}
         className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[12px] px-4 py-3 text-start transition-colors hover:bg-black/[0.025] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:bg-white/[0.03]"
       >
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-          <span className="text-[13px] font-medium text-foreground">
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <span className="shrink-0 text-[13px] font-medium text-foreground">
             Company &amp; job description
           </span>
-          <span className="truncate text-[12px] text-muted-foreground">
+          <span className="min-w-0 max-w-full truncate text-[12px] text-muted-foreground">
             {summaryLabel}
           </span>
         </span>
@@ -76,9 +79,23 @@ export function ContextDisclosure({ form }: ContextDisclosureProps) {
             name="companyName"
             render={({ field }) => (
               <FormItem className="space-y-1.5">
-                <FormLabel className="text-[12.5px] font-medium text-foreground">
-                  Company
-                </FormLabel>
+                <div className="flex items-baseline justify-between gap-2">
+                  <FormLabel className="text-[12.5px] font-medium text-foreground">
+                    Company
+                  </FormLabel>
+                  {showCompanyCount && (
+                    <span
+                      className={cn(
+                        "text-[11.5px] tabular-nums",
+                        companyNameLen >= FIELD_LIMITS.companyName.max
+                          ? "text-amber-600 dark:text-amber-400"
+                          : "text-muted-foreground",
+                      )}
+                    >
+                      {companyNameLen}/{FIELD_LIMITS.companyName.max}
+                    </span>
+                  )}
+                </div>
                 <FormControl>
                   <Input
                     autoComplete="off"
@@ -102,7 +119,14 @@ export function ContextDisclosure({ form }: ContextDisclosureProps) {
                   <FormLabel className="text-[12.5px] font-medium text-foreground">
                     Job description
                   </FormLabel>
-                  <span className="text-[11.5px] tabular-nums text-muted-foreground">
+                  <span
+                    className={cn(
+                      "text-[11.5px] tabular-nums",
+                      jobDescLen >= FIELD_LIMITS.jobDescription.max
+                        ? "text-amber-600 dark:text-amber-400"
+                        : "text-muted-foreground",
+                    )}
+                  >
                     {jobDescLen.toLocaleString()} /{" "}
                     {FIELD_LIMITS.jobDescription.max.toLocaleString()}
                   </span>
