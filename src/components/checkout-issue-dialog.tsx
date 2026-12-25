@@ -1,7 +1,6 @@
 "use client";
 
-import { AlertTriangle, CreditCard } from "lucide-react";
-import Link from "next/link";
+import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -49,12 +48,6 @@ export function CheckoutIssueDialog({
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Close
-          </Button>
-          <Button asChild>
-            <Link href="/dashboard/billing">
-              <CreditCard className="mr-2 h-4 w-4" />
-              Open billing
-            </Link>
           </Button>
         </DialogFooter>
       </DialogContent>
