@@ -5,9 +5,22 @@ import { auth } from "@/lib/auth";
 import LoginForm from "../_components/login-form";
 
 export const metadata = {
-  title: "Sign In | Interview AI",
-  description: "Sign in to your Interview AI account",
+  title: "Sign in | RoundZero",
+  description:
+    "Sign in to RoundZero to run voice mock interviews and system design practice.",
 };
+
+function getSafeRedirectUrl(raw?: string): string {
+  if (
+    !raw ||
+    !raw.startsWith("/") ||
+    raw.startsWith("//") ||
+    raw.includes("\\")
+  ) {
+    return "/dashboard";
+  }
+  return raw;
+}
 
 export default async function AuthPage({
   searchParams,
@@ -19,18 +32,13 @@ export default async function AuthPage({
   });
 
   const resolvedSearchParams = await searchParams;
-  const redirectUrl =
-    resolvedSearchParams?.redirect ||
-    resolvedSearchParams?.callbackUrl ||
-    "/dashboard";
+  const redirectUrl = getSafeRedirectUrl(
+    resolvedSearchParams?.redirect || resolvedSearchParams?.callbackUrl,
+  );
 
   if (session) {
     redirect(redirectUrl as Route);
   }
 
-  return (
-    <div className="max-sm:px-5">
-      <LoginForm redirectUrl={redirectUrl} />
-    </div>
-  );
+  return <LoginForm redirectUrl={redirectUrl} />;
 }

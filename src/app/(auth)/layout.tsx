@@ -1,37 +1,54 @@
-import { ArrowLeft, Target } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { buttonVariants } from "@/components/ui/button";
+import { RoundZeroLogoIcon } from "@/app/(marketing)/_components/brand-mark";
+import { ModeToggle } from "@/components/ui/theme-toggle";
+import { AuthShowcase } from "./_components/auth-showcase";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="relative flex min-h-svh flex-col items-center justify-center">
-      <Link
-        href="/"
-        className={buttonVariants({
-          variant: "outline",
-          className: "absolute top-10 left-10",
-        })}
-      >
-        <ArrowLeft className="size-4" />
-        Back to Home
-      </Link>
-      <div className="flex w-full max-w-sm flex-col gap-6">
-        <div className="flex items-center gap-2 justify-center font-bold text-xl">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Target className="h-5 w-5" />
-          </div>
-          <span>RoundZero</span>
-        </div>
-        {children}
+    <div className="grid min-h-dvh w-full bg-background text-foreground antialiased lg:h-dvh lg:grid-cols-2 lg:overflow-hidden">
+      {/* Left 50%: calm sign-in column */}
+      <div className="flex min-h-dvh flex-col justify-between px-6 py-5 sm:px-10 sm:py-6 lg:h-full lg:min-h-0 lg:overflow-y-auto">
+        <header className="flex shrink-0 items-center justify-between">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2.5 rounded-[8px] px-1.5 py-1 transition-colors hover:bg-black/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:bg-white/[0.06]"
+            aria-label="RoundZero home"
+          >
+            <RoundZeroLogoIcon className="size-6 shrink-0 rounded-[6px]" />
+            <span className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">
+              RoundZero
+            </span>
+          </Link>
+          <ModeToggle className="size-8 rounded-[9px] hover:bg-black/[0.045] dark:hover:bg-white/[0.07]" />
+        </header>
 
-        <div className="text-balance text-center text-xs text-muted-foreground">
-          By clicking continue, you agree to our{" "}
-          <span className="hover:text-primary hover:underline">
-            Terms of Service
-          </span>{" "}
-          and <span>Privacy Policy</span>
-        </div>
+        <main className="my-auto flex w-full flex-col items-center justify-center py-10 lg:py-6">
+          {children}
+        </main>
+
+        <footer className="flex shrink-0 items-center justify-between gap-4 text-[12px] text-muted-foreground">
+          <p>© {new Date().getFullYear()} RoundZero</p>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/pricing"
+              className="rounded-sm transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Pricing
+            </Link>
+            <Link
+              href="/"
+              className="rounded-sm transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Overview
+            </Link>
+          </div>
+        </footer>
+      </div>
+
+      {/* Right 50%: inset dithered RoundZero live loop showcase */}
+      <div className="relative hidden h-full min-h-0 p-3 lg:block">
+        <AuthShowcase />
       </div>
     </div>
   );
