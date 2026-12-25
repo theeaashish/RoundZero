@@ -1,13 +1,10 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
-import { LogOut, Menu, Target } from "lucide-react";
+import { LogOut, Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as React from "react";
-
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import {
   Sheet,
   SheetContent,
@@ -20,229 +17,224 @@ import { ModeToggle } from "@/components/ui/theme-toggle";
 import { useSignOut } from "@/hooks/use-signout";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
+import { RoundZeroLogo } from "./brand-mark";
+import { DitherAvatar } from "./dither-avatar";
 import { UserMenu } from "./user-menu";
 
 const NAV_LINKS = [
-  { href: "#features", label: "Features" },
+  { href: "/#modes", label: "Modes" },
+  { href: "/#scorecard", label: "Scorecard" },
+  { href: "/#features", label: "Features" },
   { href: "/pricing", label: "Pricing" },
-  { href: "#demo", label: "Demo" },
+  { href: "/#faq", label: "FAQ" },
 ] as const;
 
-/* Same curve as the hero entrance so nav + hero land as one motion system. */
-const EASE = [0.23, 1, 0.32, 1] as const;
-
-export function Navbar() {
+export function Navbar({ overlay = true }: { overlay?: boolean }) {
   const pathname = usePathname();
   const { data: session } = authClient.useSession();
   const signOut = useSignOut();
-  const reduceMotion = useReducedMotion();
   const [mobileOpen, setMobileOpen] = React.useState(false);
-  const [isScrolled, setIsScrolled] = React.useState(false);
+  const [scrolled, setScrolled] = React.useState(false);
 
-  // Track window scroll state with passive listener
   React.useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
-    };
-
-    handleScroll(); // Check initial scroll position on mount
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   return (
-    /* Entrance runs on this wrapper; no Tailwind transition-* here — it would
-       fight framer-motion's per-frame updates. The inner <nav> keeps its own
-       transition for the scroll state. */
-    <motion.header
-      initial={{ opacity: 0, y: reduceMotion ? 0 : -16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: reduceMotion ? 0.3 : 0.5,
-        ease: EASE,
-        opacity: { duration: reduceMotion ? 0.3 : 0.4 },
-      }}
-      className="fixed inset-x-0 top-0 z-50 flex justify-center px-4 pt-3 sm:pt-4"
+    <header
+      className={cn(
+        "sticky top-0 z-50 w-full border-b transition-colors duration-150",
+        scrolled || !overlay
+          ? "border-black/[0.07] bg-white/95 backdrop-blur-sm dark:border-white/[0.08] dark:bg-[#0a0a0a]/95"
+          : "border-transparent bg-white dark:bg-[#0a0a0a]",
+      )}
     >
       <nav
-        aria-label="Main Navigation"
-        className={cn(
-          "flex w-full items-center justify-between transition-all duration-300 ease-out",
-          "h-14 rounded-full px-3.5 sm:px-4",
-          isScrolled
-            ? "max-w-4xl border border-border/50 bg-background/80 shadow-md shadow-black/3 backdrop-blur-xl dark:shadow-black/20"
-            : "max-w-6xl border border-transparent bg-transparent shadow-none backdrop-blur-none",
-        )}
+        aria-label="Main navigation"
+        className="mx-auto flex h-14 w-full max-w-[1160px] items-center justify-between gap-6 px-4 sm:px-6"
       >
-        {/* Brand Logo */}
-        <Link
-          href="/"
-          className="group flex items-center gap-2.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <div className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Target className="size-4 stroke-[2.25]" />
-          </div>
-          <span className="text-[14px] font-semibold tracking-tight text-foreground">
-            RoundZero
-          </span>
-        </Link>
+        <div className="flex items-center gap-7">
+          <Link
+            href="/"
+            aria-label="RoundZero home"
+            className="inline-flex shrink-0 items-center rounded-md py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500"
+          >
+            <RoundZeroLogo />
+          </Link>
 
-        {/* Desktop Nav Links */}
-        <div className="hidden items-center gap-1 md:flex">
-          {NAV_LINKS.map((item) => {
-            const isActive = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "relative rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors",
-                  isActive
-                    ? "text-foreground font-semibold"
-                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
-                )}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </div>
-
-        {/* Desktop Actions */}
-        <div className="hidden items-center gap-2 md:flex">
-          <ModeToggle />
-
-          {session ? (
-            <div className="flex items-center gap-1.5">
-              <Button size="sm" asChild>
-                <Link href="/dashboard">Dashboard</Link>
-              </Button>
-              <UserMenu />
-            </div>
-          ) : (
-            <div className="flex items-center gap-1.5">
-              <Button variant="ghost" size="sm" asChild>
-                <Link href="/sign-in">Sign in</Link>
-              </Button>
-              <Button size="sm" asChild>
-                <Link href="/dashboard">Start practicing</Link>
-              </Button>
-            </div>
-          )}
-        </div>
-
-        {/* Mobile Trigger */}
-        <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-          <SheetTrigger asChild className="md:hidden">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="text-muted-foreground hover:text-foreground"
-            >
-              <Menu className="size-4.5" />
-              <span className="sr-only">Toggle navigation</span>
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="right" className="flex w-80 flex-col p-6">
-            <SheetHeader className="p-0 text-left">
-              <SheetTitle className="flex items-center gap-2.5 text-sm font-semibold">
-                RoundZero
-              </SheetTitle>
-              <SheetDescription className="sr-only">
-                Navigation links
-              </SheetDescription>
-            </SheetHeader>
-
-            <nav className="mt-8 flex flex-col gap-1">
-              {NAV_LINKS.map((item) => (
+          <div className="hidden items-center gap-1 md:flex">
+            {NAV_LINKS.map((link) => {
+              const isActive = pathname === link.href;
+              return (
                 <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
+                  key={link.href}
+                  href={link.href}
                   className={cn(
-                    "flex items-center rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                    pathname === item.href
-                      ? "bg-muted text-foreground"
-                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                    "inline-flex h-8 items-center rounded-md px-2.5 text-[13.5px] font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500",
+                    isActive
+                      ? "bg-black/[0.05] text-neutral-950 dark:bg-white/[0.08] dark:text-white"
+                      : "text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-neutral-100",
                   )}
                 >
-                  {item.label}
+                  {link.label}
                 </Link>
-              ))}
-            </nav>
+              );
+            })}
+          </div>
+        </div>
 
-            <div className="mt-auto flex flex-col gap-4 border-t border-border/60 pt-6">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">
-                  Theme
-                </span>
-                <ModeToggle />
-              </div>
+        <div className="flex items-center gap-2">
+          <div className="hidden items-center gap-2 md:flex">
+            <ModeToggle />
+            {session ? (
+              <>
+                <UserMenu />
+                <Link
+                  href="/dashboard"
+                  className="btn-tactile-primary button-press-motion inline-flex h-8 items-center rounded-lg px-3 text-[13px] font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500"
+                >
+                  Dashboard
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/sign-in"
+                  className="inline-flex h-8 items-center rounded-lg px-3 text-[13px] font-medium whitespace-nowrap text-neutral-700 transition-colors hover:bg-black/[0.04] hover:text-neutral-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 dark:text-neutral-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                >
+                  Sign in
+                </Link>
+                <Link
+                  href="/dashboard"
+                  className="btn-tactile-primary button-press-motion inline-flex h-8 items-center rounded-lg px-3 text-[13px] font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500"
+                >
+                  Start practicing
+                </Link>
+              </>
+            )}
+          </div>
 
-              {session ? (
-                <div className="space-y-3">
-                  <div className="flex items-center gap-3 rounded-lg border border-border/50 bg-muted/30 p-2.5">
-                    <Avatar className="size-9">
-                      <AvatarImage src={session.user.image || undefined} />
-                      <AvatarFallback className="text-xs uppercase">
-                        {session.user.name?.slice(0, 2) || "U"}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-medium text-foreground">
-                        {session.user.name}
-                      </p>
-                      <p className="truncate text-[11px] text-muted-foreground">
-                        {session.user.email}
-                      </p>
+          <div className="md:hidden">
+            <ModeToggle />
+          </div>
+
+          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+            <SheetTrigger asChild className="md:hidden">
+              <button
+                type="button"
+                aria-label="Open navigation menu"
+                className="inline-flex size-8 items-center justify-center rounded-md text-neutral-600 transition-colors hover:bg-black/[0.04] hover:text-neutral-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 dark:text-neutral-300 dark:hover:bg-white/[0.06]"
+              >
+                <Menu className="size-4.5" strokeWidth={1.85} />
+              </button>
+            </SheetTrigger>
+            <SheetContent
+              side="right"
+              className="flex w-76 flex-col overscroll-contain border-black/[0.07] bg-white p-5 dark:border-white/[0.08] dark:bg-[#111111]"
+            >
+              <SheetHeader className="p-0 text-left">
+                <SheetTitle>
+                  <RoundZeroLogo />
+                </SheetTitle>
+                <SheetDescription className="sr-only">
+                  Site navigation
+                </SheetDescription>
+              </SheetHeader>
+
+              <nav
+                aria-label="Mobile navigation"
+                className="mt-7 flex flex-col gap-0.5"
+              >
+                {NAV_LINKS.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className={cn(
+                      "flex items-center rounded-lg px-3 py-2.5 text-[14px] font-medium transition-colors",
+                      pathname === item.href
+                        ? "bg-black/[0.05] text-neutral-950 dark:bg-white/[0.08] dark:text-white"
+                        : "text-neutral-600 hover:bg-black/[0.04] hover:text-neutral-950 dark:text-neutral-300 dark:hover:bg-white/[0.06] dark:hover:text-white",
+                    )}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </nav>
+
+              <div className="mt-auto flex flex-col gap-3 border-t border-black/[0.06] pt-5 dark:border-white/[0.08]">
+                {session ? (
+                  <>
+                    <div className="flex items-center gap-3 rounded-xl bg-[#f5f5f4] p-2.5 dark:bg-[#1b1b1b]">
+                      {session.user.image ? (
+                        <Avatar className="size-8 shrink-0">
+                          <AvatarImage
+                            src={session.user.image}
+                            alt={session.user.name || "User"}
+                          />
+                        </Avatar>
+                      ) : (
+                        <DitherAvatar
+                          seed={
+                            session.user.email || session.user.id || "roundzero"
+                          }
+                          size={32}
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-medium text-neutral-900 dark:text-neutral-100">
+                          {session.user.name}
+                        </p>
+                        <p className="truncate text-[11px] text-neutral-500 dark:text-neutral-400">
+                          {session.user.email}
+                        </p>
+                      </div>
                     </div>
+                    <Link
+                      href="/dashboard"
+                      onClick={() => setMobileOpen(false)}
+                      className="btn-tactile-primary button-press-motion inline-flex h-9 w-full items-center justify-center rounded-lg text-[13.5px] font-medium"
+                    >
+                      Dashboard
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        signOut();
+                      }}
+                      className="btn-tactile-outline button-press-motion inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg text-[13.5px] font-medium text-red-600 dark:text-red-400"
+                    >
+                      <LogOut className="size-3.5" strokeWidth={1.8} />
+                      <span>Log out</span>
+                    </button>
+                  </>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    <Link
+                      href="/dashboard"
+                      onClick={() => setMobileOpen(false)}
+                      className="btn-tactile-primary button-press-motion inline-flex h-9 w-full items-center justify-center rounded-lg text-[13.5px] font-medium"
+                    >
+                      Start practicing
+                    </Link>
+                    <Link
+                      href="/sign-in"
+                      onClick={() => setMobileOpen(false)}
+                      className="btn-tactile-outline button-press-motion inline-flex h-9 w-full items-center justify-center rounded-lg text-[13.5px] font-medium"
+                    >
+                      Sign in
+                    </Link>
                   </div>
-                  <Button
-                    size="sm"
-                    className="w-full justify-center text-xs"
-                    asChild
-                    onClick={() => setMobileOpen(false)}
-                  >
-                    <Link href="/dashboard">Dashboard</Link>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full justify-center text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    onClick={() => {
-                      setMobileOpen(false);
-                      signOut();
-                    }}
-                  >
-                    <LogOut className="mr-1.5 size-3.5" />
-                    Log out
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full text-xs"
-                    asChild
-                    onClick={() => setMobileOpen(false)}
-                  >
-                    <Link href="/sign-in">Sign in</Link>
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="w-full text-xs"
-                    asChild
-                    onClick={() => setMobileOpen(false)}
-                  >
-                    <Link href="/dashboard">Start practicing</Link>
-                  </Button>
-                </div>
-              )}
-            </div>
-          </SheetContent>
-        </Sheet>
+                )}
+              </div>
+            </SheetContent>
+          </Sheet>
+        </div>
       </nav>
-    </motion.header>
+    </header>
   );
 }

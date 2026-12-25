@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Code2, Sparkles, Zap } from "lucide-react";
+import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -10,7 +10,6 @@ import {
   type CheckoutIssueDialogState,
 } from "@/components/checkout-issue-dialog";
 import * as PricingCard from "@/components/pricing-card";
-import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import {
   formatPrice,
@@ -19,12 +18,6 @@ import {
 } from "@/lib/billing/plan";
 import { orpc, orpcClient } from "@/lib/orpc-client";
 import { cn } from "@/lib/utils";
-
-const planIcons = {
-  free: <Code2 className="size-4" />,
-  pro: <Zap className="size-4" />,
-  elite: <Sparkles className="size-4" />,
-} satisfies Record<PlanId, ReactNode>;
 
 function getPlanButtonLabel(
   planId: PlanId,
@@ -40,30 +33,22 @@ function getPlanButtonLabel(
   }
 
   if (currentPlanId === planId) {
-    return "Current Plan";
+    return "Current plan";
   }
 
   if (planId === "free") {
-    return "Free Plan";
+    return "Free plan";
   }
 
   if (currentPlanId === "elite" && planId === "pro") {
     return "Downgrade to Pro";
   }
 
-  if (currentPlanId === "free" && planId === "pro") {
+  if (planId === "pro") {
     return "Upgrade to Pro";
   }
 
-  if (currentPlanId === "free" && planId === "elite") {
-    return "Upgrade to Elite";
-  }
-
-  if (currentPlanId === "pro" && planId === "elite") {
-    return "Upgrade to Elite";
-  }
-
-  return planId === "pro" ? "Choose Pro" : "Choose Elite";
+  return "Upgrade to Elite";
 }
 
 export interface PricingSectionProps {
@@ -74,10 +59,10 @@ export interface PricingSectionProps {
 }
 
 export function PricingSection({
-  title = "Plans that Scale with You",
-  subtitle = "Whether you're just starting out or growing fast, our flexible pricing has you covered.",
-  badge = "Pricing",
-  showBadge = true,
+  title = "Simple, transparent pricing.",
+  subtitle = "Start free with two mock loops each month. Upgrade when you are actively interviewing.",
+  badge,
+  showBadge = false,
 }: PricingSectionProps = {}) {
   const router = useRouter();
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
@@ -128,17 +113,12 @@ export function PricingSection({
     });
   };
 
-  const handleCheckout = async (planId: PlanId, href: string) => {
+  const handleCheckout = async (planId: PlanId) => {
     if (!session?.user) {
       const callbackUrl = encodeURIComponent(
         window.location.pathname + window.location.search,
       );
       router.push(`/sign-in?callbackUrl=${callbackUrl}`);
-      return;
-    }
-
-    if (planId === "free") {
-      router.push("/dashboard");
       return;
     }
 
@@ -196,77 +176,107 @@ export function PricingSection({
   };
 
   return (
-    <section className="w-full">
-      <div className="mx-auto mb-12 max-w-3xl space-y-4">
+    <div className="w-full">
+      <div className="mx-auto max-w-2xl text-center">
         {showBadge && badge && (
-          <div className="flex justify-center">
-            <div className="rounded-md border px-4 py-1 text-sm">{badge}</div>
+          <div className="mb-3 flex justify-center">
+            <span className="rounded-full bg-accent-50 px-3 py-1 text-xs font-medium text-accent-700 dark:bg-accent-950/60 dark:text-accent-300">
+              {badge}
+            </span>
           </div>
         )}
-        <h2 className="text-center font-bold text-3xl tracking-tight md:text-4xl lg:font-extrabold lg:text-5xl">
+        <h2 className="text-balance font-medium tracking-[-0.03em] leading-[1.12] text-[clamp(1.625rem,1.1rem+1.8vw,2.375rem)] text-neutral-900 dark:text-neutral-50">
           {title}
         </h2>
         {subtitle && (
-          <p className="text-center text-muted-foreground text-sm md:text-base max-w-xl mx-auto">
+          <p className="mx-auto mt-3.5 max-w-[50ch] text-pretty text-[15px] leading-[1.58] text-neutral-500 sm:text-[16.5px] dark:text-neutral-400">
             {subtitle}
           </p>
         )}
       </div>
-      <div className="mx-auto grid w-full max-w-6xl gap-6 lg:gap-8 py-8 px-4 sm:px-6 md:grid-cols-3">
-        {getPublicPlanConfigs().map((plan, index) => (
-          <PricingCard.Card
-            className={cn("w-full max-w-full", index === 1 && "md:scale-105")}
-            key={plan.id}
-          >
-            <PricingCard.Header isPopular={index === 1}>
-              <PricingCard.Plan>
-                <PricingCard.PlanName>
-                  {planIcons[plan.id]}
-                  <span>{plan.name}</span>
-                </PricingCard.PlanName>
-                {plan.badge && (
-                  <PricingCard.Badge>{plan.badge}</PricingCard.Badge>
-                )}
-              </PricingCard.Plan>
-              <PricingCard.Price>
-                <PricingCard.MainPrice>
-                  {formatPrice(plan.amountCents, plan.currency)}
-                </PricingCard.MainPrice>
-                <PricingCard.Period>
-                  {plan.id === "free" ? "forever" : `/${plan.interval}`}
-                </PricingCard.Period>
-              </PricingCard.Price>
-              <Button
-                className={cn("w-full h-12 text-sm md:text-base font-semibold")}
-                variant={plan.buttonVariant}
-                disabled={loadingPlan === plan.id || currentPlanId === plan.id}
-                onClick={() => handleCheckout(plan.id, plan.href)}
-              >
-                {loadingPlan === plan.id
-                  ? "Redirecting..."
-                  : getPlanButtonLabel(plan.id, currentPlanId, !!session?.user)}
-              </Button>
-            </PricingCard.Header>
 
-            <PricingCard.Body>
-              <PricingCard.Description>
-                {plan.description}
-              </PricingCard.Description>
-              <PricingCard.List>
-                {plan.features.map((item) => (
-                  <PricingCard.ListItem key={item}>
-                    <CheckCircle2
-                      aria-hidden="true"
-                      className="size-5 text-primary shrink-0 mt-0.5"
-                    />
-                    <span>{item}</span>
-                  </PricingCard.ListItem>
-                ))}
-              </PricingCard.List>
-            </PricingCard.Body>
-          </PricingCard.Card>
-        ))}
+      <div className="mx-auto mt-10 grid w-full max-w-[1060px] grid-cols-1 gap-4 sm:mt-12 md:grid-cols-3 md:items-stretch">
+        {getPublicPlanConfigs().map((plan, index) => {
+          const isPopular = index === 1;
+          const isDisabled =
+            loadingPlan !== null ||
+            currentPlanId === plan.id ||
+            (!!session?.user && plan.id === "free");
+
+          return (
+            <PricingCard.Card
+              className="max-w-full"
+              isPopular={isPopular}
+              key={plan.id}
+            >
+              <PricingCard.Header isPopular={isPopular}>
+                <PricingCard.Plan>
+                  <PricingCard.PlanName isPopular={isPopular}>
+                    {plan.name}
+                  </PricingCard.PlanName>
+                  {plan.badge && (
+                    <PricingCard.Badge isPopular={isPopular}>
+                      {plan.badge}
+                    </PricingCard.Badge>
+                  )}
+                </PricingCard.Plan>
+                <PricingCard.Price>
+                  <PricingCard.MainPrice isPopular={isPopular}>
+                    {formatPrice(plan.amountCents, plan.currency)}
+                  </PricingCard.MainPrice>
+                  <PricingCard.Period isPopular={isPopular}>
+                    {plan.id === "free" ? "/forever" : `/${plan.interval}`}
+                  </PricingCard.Period>
+                </PricingCard.Price>
+                <button
+                  type="button"
+                  disabled={isDisabled}
+                  onClick={() => handleCheckout(plan.id)}
+                  className={cn(
+                    "button-press-motion inline-flex h-9.5 w-full cursor-pointer items-center justify-center rounded-[10px] px-4 text-[13.5px] font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 disabled:cursor-not-allowed",
+                    isPopular ? "btn-tactile-primary" : "btn-tactile-outline",
+                  )}
+                >
+                  {loadingPlan === plan.id
+                    ? "Redirecting…"
+                    : getPlanButtonLabel(
+                        plan.id,
+                        currentPlanId,
+                        !!session?.user,
+                      )}
+                </button>
+              </PricingCard.Header>
+
+              <PricingCard.Body>
+                <PricingCard.Description isPopular={isPopular}>
+                  {plan.description}
+                </PricingCard.Description>
+                <PricingCard.List>
+                  {plan.features.map((item) => (
+                    <PricingCard.ListItem isPopular={isPopular} key={item}>
+                      <Check
+                        aria-hidden="true"
+                        className={cn(
+                          "mt-0.5 size-4 shrink-0",
+                          isPopular
+                            ? "text-blue-400"
+                            : "text-accent-600 dark:text-accent-400",
+                        )}
+                        strokeWidth={2}
+                      />
+                      <span>{item}</span>
+                    </PricingCard.ListItem>
+                  ))}
+                </PricingCard.List>
+              </PricingCard.Body>
+            </PricingCard.Card>
+          );
+        })}
       </div>
+
+      <p className="mt-7 text-center text-[12.5px] text-neutral-500 dark:text-neutral-400">
+        Cancel anytime from billing settings. All prices in USD.
+      </p>
 
       <CheckoutIssueDialog
         issue={checkoutIssue}
@@ -277,6 +287,6 @@ export function PricingSection({
           }
         }}
       />
-    </section>
+    </div>
   );
 }

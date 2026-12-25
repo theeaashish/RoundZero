@@ -1,7 +1,8 @@
 "use client";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DashboardQueryError } from "@/components/dashboard-query-error";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 export interface Skill {
   name: string;
@@ -10,79 +11,100 @@ export interface Skill {
 
 interface SkillProgressProps {
   skills?: Skill[];
+  nextFocus?: string | null;
   isLoading?: boolean;
+  onRetry?: () => void;
 }
 
-// Color mapping based on skill name
-const getSkillColor = (name: string): string => {
-  const colorMap: Record<string, string> = {
-    Communication: "bg-emerald-500",
-    "Problem Solving": "bg-blue-500",
-    "Technical Knowledge": "bg-violet-500",
-    "Code Quality": "bg-cyan-500",
-    "Time Management": "bg-orange-500",
-  };
-  return colorMap[name] || "bg-primary";
-};
-
-function SkillBar({ skill }: { skill: Skill }) {
-  return (
-    <div className="space-y-2">
-      <div className="flex justify-between text-sm">
-        <span className="text-muted-foreground">{skill.name}</span>
-        <span className="font-medium">{skill.value}%</span>
-      </div>
-      <div className="h-2 rounded-full bg-muted overflow-hidden">
-        <div
-          className={`h-full rounded-full ${getSkillColor(skill.name)} transition-all duration-500`}
-          style={{ width: `${skill.value}%` }}
-        />
-      </div>
-    </div>
-  );
-}
-
-function LoadingSkeleton() {
-  return (
-    <div className="space-y-4">
-      {[1, 2, 3, 4].map((i) => (
-        <div key={i} className="space-y-2">
-          <div className="flex justify-between">
-            <Skeleton className="h-4 w-24" />
-            <Skeleton className="h-4 w-8" />
-          </div>
-          <Skeleton className="h-2 w-full" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function EmptyState() {
-  return (
-    <div className="text-center py-6 text-muted-foreground">
-      <p className="text-sm">Complete interviews to see your skill progress</p>
-    </div>
-  );
-}
-
-export function SkillProgress({ skills, isLoading }: SkillProgressProps) {
-  const hasSkills = skills && skills.length > 0;
+export function SkillProgress({
+  skills,
+  nextFocus,
+  isLoading,
+  onRetry,
+}: SkillProgressProps) {
+  const list = skills ?? [];
+  const topValue = list.reduce((max, s) => Math.max(max, s.value), 0);
 
   return (
-    <Card className="border-border/50">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">Skill Progress</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <section aria-labelledby="skill-progress-heading" className="space-y-3">
+      <h2
+        id="skill-progress-heading"
+        className="text-[14px] font-medium text-foreground"
+      >
+        Skill breakdown
+      </h2>
+
+      <div className="rounded-[16px] border border-border/80 bg-card p-5">
         {isLoading ? (
-          <LoadingSkeleton />
-        ) : hasSkills ? (
-          skills.map((skill) => <SkillBar key={skill.name} skill={skill} />)
+          <div className="space-y-4">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="space-y-1.5">
+                <div className="flex justify-between">
+                  <Skeleton className="h-3.5 w-24 rounded" />
+                  <Skeleton className="h-3.5 w-8 rounded" />
+                </div>
+                <Skeleton className="h-1.5 w-full rounded-full" />
+              </div>
+            ))}
+          </div>
+        ) : onRetry ? (
+          <DashboardQueryError
+            title="Could not load skill breakdown"
+            onRetry={onRetry}
+            className="border-0 p-3"
+          />
+        ) : list.length === 0 ? (
+          <p className="py-5 text-center text-[12.5px] text-muted-foreground">
+            Complete an interview to populate rubric scores.
+          </p>
         ) : (
-          <EmptyState />
+          <div className="space-y-3.5">
+            {list.map((skill) => {
+              const clamped = Math.max(0, Math.min(100, skill.value));
+              const isTop = topValue > 0 && skill.value === topValue;
+              return (
+                <div key={skill.name} className="space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-2 text-[13px]">
+                    <span className="truncate text-foreground/85">
+                      {skill.name}
+                    </span>
+                    <span
+                      className={cn(
+                        "shrink-0 tabular-nums font-medium",
+                        isTop ? "text-foreground" : "text-muted-foreground",
+                      )}
+                    >
+                      {clamped}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/[0.08]">
+                    <div
+                      className={cn(
+                        "h-full rounded-full motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-out",
+                        isTop
+                          ? "bg-[#155dfc] dark:bg-[#3b82f6]"
+                          : "bg-neutral-800/70 dark:bg-neutral-300/70",
+                      )}
+                      style={{ width: `${clamped}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+
+            {nextFocus && (
+              <div className="mt-4 border-t border-border/60 pt-3.5">
+                <p className="text-[12px] font-medium text-foreground">
+                  Next focus
+                </p>
+                <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">
+                  {nextFocus}
+                </p>
+              </div>
+            )}
+          </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowRight, Clock } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DashboardQueryError } from "@/components/dashboard-query-error";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 export interface PracticeItem {
   id: string | number;
@@ -18,91 +18,108 @@ export interface PracticeItem {
 interface RecommendedPracticeProps {
   items?: PracticeItem[];
   isLoading?: boolean;
+  onRetry?: () => void;
 }
 
-const difficultyConfig = {
-  Easy: "text-emerald-500 bg-emerald-500/10",
-  Medium: "text-amber-500 bg-amber-500/10",
-  Hard: "text-red-500 bg-red-500/10",
+const difficultyDot = {
+  Easy: "bg-emerald-500",
+  Medium: "bg-amber-500",
+  Hard: "bg-rose-500",
 };
 
-function PracticeItemCard({ item }: { item: PracticeItem }) {
-  const content = (
-    <div className="flex items-center justify-between p-3 rounded-xl border border-border/50 hover:bg-muted/50 hover:border-border transition-all cursor-pointer group">
-      <div className="space-y-1">
-        <p className="font-medium text-sm group-hover:text-primary transition-colors">
+function PracticeRow({ item }: { item: PracticeItem }) {
+  const inner = (
+    <div className="group flex items-start justify-between gap-3 rounded-[8px] px-3 py-2.5 transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.055]">
+      <div className="min-w-0 space-y-0.5">
+        <p className="truncate text-[13.5px] font-medium text-foreground">
           {item.title}
         </p>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">{item.category}</span>
-          <Badge
-            variant="secondary"
-            className={`text-[10px] px-1.5 py-0 h-5 ${difficultyConfig[item.difficulty]} border-0`}
-          >
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-muted-foreground">
+          <span className="truncate">{item.category}</span>
+          <span className="inline-flex items-center gap-1">
+            <span
+              className={cn(
+                "size-1.5 rounded-full",
+                difficultyDot[item.difficulty],
+              )}
+            />
             {item.difficulty}
-          </Badge>
+          </span>
+          <span className="tabular-nums">{item.estimatedTime}</span>
         </div>
       </div>
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Clock className="h-3 w-3" />
-        {item.estimatedTime}
-      </div>
+
+      <ArrowUpRight
+        className="mt-0.5 size-4 shrink-0 text-muted-foreground/50 transition-[color,translate] duration-150 motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5 group-hover:text-foreground"
+        strokeWidth={1.65}
+      />
     </div>
   );
 
   if (item.href) {
-    return <Link href={item.href}>{content}</Link>;
+    return (
+      <Link
+        href={item.href}
+        className="block rounded-[8px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        {inner}
+      </Link>
+    );
   }
 
-  return content;
-}
-
-function LoadingSkeleton() {
-  return (
-    <div className="space-y-3">
-      {[1, 2, 3].map((i) => (
-        <div key={i} className="p-3 rounded-xl border border-border/50">
-          <div className="flex items-center justify-between">
-            <div className="space-y-2">
-              <div className="h-4 w-32 bg-muted rounded animate-pulse" />
-              <div className="h-3 w-24 bg-muted rounded animate-pulse" />
-            </div>
-            <div className="h-4 w-12 bg-muted rounded animate-pulse" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+  return inner;
 }
 
 export function RecommendedPractice({
   items = [],
   isLoading,
+  onRetry,
 }: RecommendedPracticeProps) {
   return (
-    <Card className="border-border/50">
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between gap-2">
-          <CardTitle className="text-base">Recommended for You</CardTitle>
-          <Button asChild variant="ghost" size="sm" className="h-8 px-2">
-            <Link href="/dashboard/practice/design">
-              View More
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <section aria-labelledby="recommended-heading" className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2
+          id="recommended-heading"
+          className="text-[14px] font-medium text-foreground"
+        >
+          System design prompts
+        </h2>
+        <Link
+          href="/dashboard/practice/design"
+          className="text-[12.5px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          Browse all
+        </Link>
+      </div>
+
+      <div className="rounded-[16px] border border-border/80 bg-card p-2">
         {isLoading ? (
-          <LoadingSkeleton />
-        ) : items.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border/50 p-3 text-sm text-muted-foreground">
-            No system design recommendations yet.
+          <div className="space-y-1 p-1">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="space-y-1.5 rounded-[8px] p-2.5">
+                <Skeleton className="h-3.5 w-3/4 rounded" />
+                <Skeleton className="h-3 w-1/2 rounded" />
+              </div>
+            ))}
           </div>
+        ) : onRetry ? (
+          <DashboardQueryError
+            title="Could not load system design prompts"
+            onRetry={onRetry}
+            className="border-0 p-3"
+          />
+        ) : items.length === 0 ? (
+          <p className="px-3 py-6 text-center text-[12.5px] text-muted-foreground">
+            No prompts available yet.
+          </p>
         ) : (
-          items.map((item) => <PracticeItemCard key={item.id} item={item} />)
+          <div className="space-y-0.5">
+            {items.map((item) => (
+              <PracticeRow key={item.id} item={item} />
+            ))}
+          </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

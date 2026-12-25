@@ -2,38 +2,26 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  ArrowLeft,
   ChevronDown,
-  ChevronUp,
-  Clock3,
   Loader2,
   Plus,
-  RefreshCw,
+  RotateCcw,
   Save,
-  Scale,
-  Server,
-  SlidersHorizontal,
-  Sparkles,
-  Target,
   Trash2,
-  WandSparkles,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  type ComponentType,
-  type ReactNode,
-  useState,
-  useTransition,
-} from "react";
+import { type ReactNode, useRef, useState, useTransition } from "react";
 import {
   type Control,
+  type FieldErrors,
   type FieldValues,
   type Path,
   useForm,
 } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
@@ -53,6 +41,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { orpcClient } from "@/lib/orpc-client";
+import { cn } from "@/lib/utils";
 import {
   BUDGET_LEVELS,
   CONSISTENCY_MODELS,
@@ -64,58 +53,58 @@ import {
   systemDesignProblemSchema,
 } from "@/lib/validations/practice";
 
-const TOPIC_CHIPS = [
+const TOPIC_SEEDS = [
   {
-    label: "Pastebin Service",
-    description: "Text storage, TTL & short links",
+    label: "Pastebin service",
+    description: "Short URLs, TTL cleanup & reads",
     topic: "Design a Pastebin Service",
     prompt:
       "Focus on short URL generation, expiration/TTL cleanup, high read volume, and rate limiting.",
   },
   {
-    label: "Rate Limiter",
-    description: "Distributed rate limiting & token bucket",
+    label: "Rate limiter",
+    description: "Distributed token bucket gateway",
     topic: "Design a Distributed Rate Limiter",
     prompt: "Multi-region API gateway rate limiting with low latency overhead.",
   },
   {
-    label: "Twitter Feed",
-    description: "Social feed fanout & timeline",
+    label: "Twitter feed",
+    description: "Fanout timeline & caching",
     topic: "Design Twitter News Feed",
     prompt:
       "Fan-out on write vs read for celebrity users, timeline caching, and push notifications.",
   },
   {
-    label: "WhatsApp Chat",
+    label: "WhatsApp chat",
     description: "Realtime messaging & presence",
     topic: "Design WhatsApp Messaging",
     prompt:
       "E2E encryption, receipt acknowledgments, presence status, and offline queueing.",
   },
   {
-    label: "Netflix Streaming",
-    description: "Global media streaming & CDN",
+    label: "Netflix streaming",
+    description: "Adaptive video & CDN edge",
     topic: "Design Netflix Streaming",
     prompt:
       "Adaptive bitrate streaming, CDN edge caching, and recommendation ingestion.",
   },
   {
-    label: "Stripe Ledger",
-    description: "Financial ledger & auditability",
+    label: "Stripe ledger",
+    description: "Idempotency & double-entry ACID",
     topic: "Design Stripe Ledger",
     prompt:
       "Idempotency, double-entry bookkeeping, strict ACID compliance, and audit logs.",
   },
   {
-    label: "Uber Dispatch",
-    description: "Geo queries & matching",
+    label: "Uber dispatch",
+    description: "Geohash matching & tracking",
     topic: "Design Uber Driver Dispatch",
     prompt:
       "Geohash indexing, driver location tracking, matching algorithms, and surge pricing.",
   },
   {
-    label: "Dropbox Sync",
-    description: "File blob storage & chunk sync",
+    label: "Dropbox sync",
+    description: "Chunking, dedupe & delta sync",
     topic: "Design Dropbox File Sync",
     prompt: "Chunking, deduplication, delta sync, metadata DB, and S3 storage.",
   },
@@ -192,7 +181,10 @@ export default function NewDesignProblemPage() {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [isSaving, setIsSaving] = useState(false);
+  const savingRef = useRef(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [activeTab, setActiveTab] = useState("brief");
+  const [draftVersion, setDraftVersion] = useState(0);
   const [generated, setGenerated] =
     useState<GeneratedSystemDesignProblem | null>(null);
 
@@ -215,33 +207,72 @@ export default function NewDesignProblemPage() {
       try {
         const result = await orpcClient.practice.generateProblem(values);
         setGenerated(result);
+        setDraftVersion((version) => version + 1);
+        setActiveTab("brief");
         saveForm.reset(result);
-        toast.success("Production-ready challenge generated.");
+        toast.success("Problem draft generated.");
       } catch {
         toast.error("Generation failed. Please try again.");
       }
     });
   });
 
+  const handleInvalidSave = (
+    errors: FieldErrors<z.infer<typeof systemDesignProblemSchema>>,
+  ) => {
+    const scopeKeys = [
+      "functionalReqs",
+      "nonFunctionalReqs",
+      "inScope",
+      "outOfScope",
+      "architectureConsiderations",
+      "followUps",
+    ] as const;
+
+    if (errors.scaleProfile) {
+      setActiveTab("scale");
+      toast.error("Fix validation errors in the Scale tab before saving.");
+      return;
+    }
+    if (errors.evaluationRubric) {
+      setActiveTab("rubric");
+      toast.error("Fix validation errors in the Rubric tab before saving.");
+      return;
+    }
+    if (scopeKeys.some((key) => errors[key])) {
+      setActiveTab("scope");
+      toast.error("Fix validation errors in the Scope tab before saving.");
+      return;
+    }
+    setActiveTab("brief");
+    toast.error("Fix validation errors in the Brief tab before saving.");
+  };
+
   const onSave = saveForm.handleSubmit(async (values) => {
+    if (savingRef.current) return;
+    savingRef.current = true;
     setIsSaving(true);
     try {
       await orpcClient.practice.createProblem(values);
       toast.success("Saved to problem library.");
       router.push("/dashboard/practice/design");
     } catch {
-      toast.error("Failed to save.");
+      toast.error("Failed to save problem.");
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
-  });
+  }, handleInvalidSave);
 
   const reset = () => {
     setGenerated(null);
+    setDraftVersion((version) => version + 1);
+    setActiveTab("brief");
     genForm.reset(defaultGenerationValues);
     saveForm.reset(defaultProblemValues);
   };
 
+  const selectedTopic = genForm.watch("topic");
   const totalRequirements =
     (saveForm.watch("functionalReqs")?.filter(Boolean).length ?? 0) +
     (saveForm.watch("nonFunctionalReqs")?.filter(Boolean).length ?? 0);
@@ -250,252 +281,248 @@ export default function NewDesignProblemPage() {
   const totalTags = saveForm.watch("tags")?.filter(Boolean).length ?? 0;
 
   return (
-    <div className="space-y-8 p-6 md:p-8">
-      {generated ? (
-        <div className="flex flex-col gap-4 border-b pb-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="space-y-2">
-            <Badge variant="outline" className="bg-primary/5 text-primary">
-              Structured Review Mode
-            </Badge>
-            <h1 className="text-3xl font-semibold tracking-tight">
-              Refine And Save The Challenge
+    <div
+      className={cn(
+        "mx-auto w-full space-y-7 px-4 py-7 sm:px-6 md:py-9",
+        generated ? "max-w-[1160px]" : "max-w-[960px]",
+      )}
+    >
+      <div className="space-y-4">
+        <Link
+          href="/dashboard/practice/design"
+          className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-3.5" />
+          System design
+        </Link>
+
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-1">
+            <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-foreground">
+              {generated ? "Review generated problem" : "Problem generator"}
             </h1>
-            <p className="max-w-3xl text-sm text-muted-foreground">
-              The generated prompt is now editable across scope, scale,
-              evaluation, and follow-up scenarios before it goes into the
-              library.
+            <p className="max-w-[62ch] text-[14px] text-muted-foreground">
+              {generated
+                ? "Edit the brief, scope, scale profile, and rubric before publishing to the system design library."
+                : "Describe a system design prompt to draft requirements, scale targets, follow-up twists, and a scoring rubric."}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <Button variant="outline" onClick={reset}>
-              <RefreshCw className="mr-2 h-4 w-4" />
-              Start Over
-            </Button>
-            <Button variant="outline" onClick={onGenerate} disabled={isPending}>
-              {isPending ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <WandSparkles className="mr-2 h-4 w-4" />
-              )}
-              Regenerate
-            </Button>
-            <Button onClick={onSave} disabled={isSaving}>
-              {isSaving ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Save className="mr-2 h-4 w-4" />
-              )}
-              Save To Library
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <section className="rounded-[28px] border bg-linear-to-br from-background via-background to-primary/5 p-8 shadow-sm">
-          <div className="mx-auto max-w-5xl space-y-8">
-            <div className="space-y-3 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
-                <Server className="h-7 w-7 text-primary" />
-              </div>
-              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-                Create A Real System Design Interview
-              </h1>
-              <p className="mx-auto max-w-3xl text-base text-muted-foreground">
-                Enter a system design topic or prompt. AI will automatically
-                synthesize a complete, production-ready problem statement with
-                scale profiles, SLOs, evaluation rubrics, and follow-up
-                scenarios.
-              </p>
+          {generated ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={reset}
+                className="btn-tactile-outline button-press-motion inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-[8px] px-3 text-[13px] font-medium"
+              >
+                <RotateCcw className="size-3.5" />
+                Start over
+              </button>
+              <button
+                type="button"
+                onClick={onGenerate}
+                disabled={isPending}
+                className="btn-tactile-outline button-press-motion inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-[8px] px-3 text-[13px] font-medium disabled:cursor-not-allowed"
+              >
+                {isPending ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : null}
+                Regenerate
+              </button>
+              <button
+                type="button"
+                onClick={onSave}
+                disabled={isSaving}
+                className="btn-tactile-primary button-press-motion inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-[8px] px-3.5 text-[13px] font-medium disabled:cursor-not-allowed"
+              >
+                {isSaving ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Save className="size-3.5" />
+                )}
+                Save to library
+              </button>
             </div>
-
-            <div className="grid gap-4 sm:grid-cols-3">
-              <MetricCard
-                icon={Target}
-                label="Instant AI Generation"
-                value="Topic or prompt to full challenge"
-              />
-              <MetricCard
-                icon={Scale}
-                label="Realistic Specs"
-                value="Auto-synthesized SLOs & scale"
-              />
-              <MetricCard
-                icon={Clock3}
-                label="Review & Edit Mode"
-                value="Fine-tune before saving to library"
-              />
-            </div>
-          </div>
-        </section>
-      )}
+          ) : null}
+        </header>
+      </div>
 
       {!generated ? (
         <Form {...genForm}>
-          <form className="space-y-8" onSubmit={onGenerate}>
-            {/* Quick Seeds */}
-            <div className="space-y-3 rounded-3xl border bg-card p-6 shadow-sm">
-              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-                <Sparkles className="h-4 w-4 text-primary" />
-                <span>Quick-Start Challenge Seeds</span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Click a seed topic to instantly populate the title and
-                instructions.
-              </p>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {TOPIC_CHIPS.map((chip) => (
-                  <button
-                    key={chip.label}
-                    type="button"
-                    onClick={() => {
-                      genForm.setValue("topic", chip.topic);
-                      genForm.setValue("prompt", chip.prompt);
-                    }}
-                    className="group rounded-2xl border bg-background/60 p-4 text-left transition-all hover:border-primary/50 hover:bg-primary/5 hover:shadow-sm"
-                  >
-                    <div className="text-sm font-semibold group-hover:text-primary">
-                      {chip.label}
-                    </div>
-                    <div className="mt-1 text-xs text-muted-foreground line-clamp-1">
-                      {chip.description}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
+          <form className="space-y-6" onSubmit={onGenerate}>
+            {/* Topic composer */}
+            <section className="space-y-5 rounded-[16px] border border-border/80 bg-card p-5 sm:p-6">
+              <FormField
+                control={genForm.control}
+                name="topic"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-[13.5px] font-medium text-foreground">
+                      Prompt title
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        autoComplete="off"
+                        className="h-10 rounded-[9px] text-[14px]"
+                        placeholder="e.g. Design a distributed rate limiter"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-            {/* Core Simple Generation Form */}
-            <div className="space-y-6 rounded-3xl border bg-card p-6 shadow-sm">
-              <div className="space-y-1">
-                <h2 className="text-lg font-semibold">
-                  Challenge Specification
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  Specify the core title and optional focus instructions for AI
-                  generation.
+              <div className="space-y-2">
+                <p className="text-[12.5px] font-medium text-muted-foreground">
+                  Quick seeds
                 </p>
+                <div className="flex flex-wrap gap-2">
+                  {TOPIC_SEEDS.map((seed) => {
+                    const isSelected = selectedTopic === seed.topic;
+                    return (
+                      <button
+                        key={seed.label}
+                        type="button"
+                        onClick={() => {
+                          genForm.setValue("topic", seed.topic, {
+                            shouldValidate: true,
+                          });
+                          genForm.setValue("prompt", seed.prompt, {
+                            shouldValidate: true,
+                          });
+                        }}
+                        className={cn(
+                          "button-press-motion cursor-pointer rounded-full px-3 py-1.5 text-[12.5px] font-medium transition-colors",
+                          isSelected
+                            ? "bg-foreground text-background"
+                            : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground",
+                        )}
+                      >
+                        {seed.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div className="space-y-4">
+              <FormField
+                control={genForm.control}
+                name="prompt"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-[13.5px] font-medium text-foreground">
+                      Focus instructions{" "}
+                      <span className="font-normal text-muted-foreground">
+                        (optional)
+                      </span>
+                    </FormLabel>
+                    <FormControl>
+                      <Textarea
+                        rows={3}
+                        className="cmdk-scroll rounded-[9px] text-[13.5px]"
+                        placeholder="Emphasize specific trade-offs, failure modes, or API guarantees."
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="grid gap-4 border-t border-border/70 pt-5 sm:grid-cols-2 md:grid-cols-4">
+                <SelectField
+                  control={genForm.control}
+                  name="domain"
+                  label="Domain"
+                  options={SYSTEM_DESIGN_DOMAINS}
+                />
+                <SelectField
+                  control={genForm.control}
+                  name="complexity"
+                  label="Difficulty"
+                  options={["EASY", "MEDIUM", "HARD"]}
+                />
+                <SelectField
+                  control={genForm.control}
+                  name="interviewRole"
+                  label="Target role"
+                  options={INTERVIEW_ROLES}
+                />
                 <FormField
                   control={genForm.control}
-                  name="topic"
+                  name="estimatedDurationMinutes"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="font-semibold text-foreground">
-                        System Design Topic / Challenge Title{" "}
-                        <span className="text-primary">*</span>
+                      <FormLabel className="text-[13px] font-medium">
+                        Duration (min)
                       </FormLabel>
                       <FormControl>
                         <Input
-                          className="h-11 rounded-xl text-base"
-                          placeholder="e.g. Design a Pastebin Service or Distributed Rate Limiter"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={genForm.control}
-                  name="prompt"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        Optional Specific Instructions / Context
-                      </FormLabel>
-                      <FormControl>
-                        <Textarea
-                          rows={3}
-                          className="rounded-xl text-sm"
-                          placeholder="e.g. Focus on short URL generation, TTL expiration cleanup, low read latency, and rate limiting."
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4 pt-2">
-                  <SelectField
-                    control={genForm.control}
-                    name="domain"
-                    label="Domain"
-                    options={SYSTEM_DESIGN_DOMAINS}
-                  />
-                  <SelectField
-                    control={genForm.control}
-                    name="complexity"
-                    label="Difficulty"
-                    options={["EASY", "MEDIUM", "HARD"]}
-                  />
-                  <SelectField
-                    control={genForm.control}
-                    name="interviewRole"
-                    label="Target Role"
-                    options={INTERVIEW_ROLES}
-                  />
-                  <FormField
-                    control={genForm.control}
-                    name="estimatedDurationMinutes"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Duration (Mins)</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="number"
-                            min={30}
-                            max={90}
-                            value={field.value}
-                            onChange={(event) =>
-                              field.onChange(Number(event.target.value || 45))
+                          type="number"
+                          min={30}
+                          max={90}
+                          className="h-9 rounded-[8px] tabular-nums"
+                          value={Number.isNaN(field.value) ? "" : field.value}
+                          onChange={(event) => {
+                            const raw = event.target.value;
+                            field.onChange(
+                              raw === "" ? Number.NaN : Number(raw),
+                            );
+                          }}
+                          onBlur={() => {
+                            if (Number.isNaN(field.value)) {
+                              field.onChange(45);
                             }
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                            field.onBlur();
+                          }}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </div>
-            </div>
+            </section>
 
-            {/* Collapsible Advanced Technical Parameters */}
-            <div className="rounded-3xl border bg-card/60 p-5 shadow-sm">
+            {/* Optional scale disclosure */}
+            <section className="overflow-hidden rounded-[14px] border border-border/80 bg-muted/30">
               <button
                 type="button"
+                aria-expanded={showAdvanced}
                 onClick={() => setShowAdvanced((prev) => !prev)}
-                className="flex w-full items-center justify-between text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                className="flex w-full cursor-pointer items-center justify-between px-5 py-3.5 text-start text-[13.5px] font-medium text-foreground transition-colors hover:bg-muted/50"
               >
-                <div className="flex items-center gap-2">
-                  <SlidersHorizontal className="h-4 w-4 text-primary" />
-                  <span>
-                    Advanced Scale & Technical Specifications (Optional)
+                <span>
+                  Scale &amp; SLO targets{" "}
+                  <span className="font-normal text-muted-foreground">
+                    (optional)
                   </span>
-                </div>
-                {showAdvanced ? (
-                  <ChevronUp className="h-4 w-4" />
-                ) : (
-                  <ChevronDown className="h-4 w-4" />
-                )}
+                </span>
+                <ChevronDown
+                  className={cn(
+                    "size-4 text-muted-foreground motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out",
+                    showAdvanced && "rotate-180",
+                  )}
+                />
               </button>
 
-              {showAdvanced && (
-                <div className="mt-6 space-y-6 border-t pt-6">
-                  <div className="grid gap-6 md:grid-cols-2">
+              {showAdvanced ? (
+                <div className="space-y-6 border-t border-border/70 bg-card p-5 sm:p-6">
+                  <div className="grid gap-4 md:grid-cols-2">
                     <FormField
                       control={genForm.control}
                       name="scenario"
                       render={({ field }) => (
                         <FormItem className="md:col-span-2">
-                          <FormLabel>Scenario Context</FormLabel>
+                          <FormLabel className="text-[13px] font-medium">
+                            Scenario context
+                          </FormLabel>
                           <FormControl>
                             <Textarea
                               rows={3}
-                              placeholder="Describe the launch scenario or business context."
+                              className="rounded-[8px]"
+                              placeholder="Describe the launch scenario or business constraint."
                               {...field}
                             />
                           </FormControl>
@@ -507,173 +534,219 @@ export default function NewDesignProblemPage() {
                     <SelectField
                       control={genForm.control}
                       name="productStage"
-                      label="Product Stage"
+                      label="Product stage"
                       options={PRODUCT_STAGES}
                     />
-
                     <FormField
                       control={genForm.control}
                       name="dailyActiveUsers"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Daily Active Users</FormLabel>
+                          <FormLabel className="text-[13px] font-medium">
+                            Daily active users
+                          </FormLabel>
                           <FormControl>
-                            <Input placeholder="e.g. 8M DAU" {...field} />
+                            <Input
+                              className="h-9 rounded-[8px]"
+                              placeholder="e.g. 8M DAU"
+                              {...field}
+                            />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
                     />
-
                     <FormField
                       control={genForm.control}
                       name="peakRequestsPerSecond"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Peak Requests Per Second</FormLabel>
+                          <FormLabel className="text-[13px] font-medium">
+                            Peak requests / sec
+                          </FormLabel>
                           <FormControl>
-                            <Input placeholder="e.g. 35k RPS peak" {...field} />
+                            <Input
+                              className="h-9 rounded-[8px]"
+                              placeholder="e.g. 35k RPS peak"
+                              {...field}
+                            />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
                     />
-
                     <FormField
                       control={genForm.control}
                       name="readWriteRatio"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Read / Write Ratio</FormLabel>
+                          <FormLabel className="text-[13px] font-medium">
+                            Read / write ratio
+                          </FormLabel>
                           <FormControl>
-                            <Input placeholder="e.g. 90:10" {...field} />
+                            <Input
+                              className="h-9 rounded-[8px]"
+                              placeholder="e.g. 90:10"
+                              {...field}
+                            />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
                     />
-
                     <FormField
                       control={genForm.control}
                       name="latencyTarget"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Latency Target</FormLabel>
+                          <FormLabel className="text-[13px] font-medium">
+                            Latency target
+                          </FormLabel>
                           <FormControl>
-                            <Input placeholder="e.g. P95 < 200ms" {...field} />
+                            <Input
+                              className="h-9 rounded-[8px]"
+                              placeholder="e.g. P95 < 200ms"
+                              {...field}
+                            />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
                     />
-
                     <FormField
                       control={genForm.control}
                       name="availabilityTarget"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Availability Target</FormLabel>
+                          <FormLabel className="text-[13px] font-medium">
+                            Availability target
+                          </FormLabel>
                           <FormControl>
-                            <Input placeholder="e.g. 99.95%" {...field} />
+                            <Input
+                              className="h-9 rounded-[8px]"
+                              placeholder="e.g. 99.95%"
+                              {...field}
+                            />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
                     />
-
                     <SelectField
                       control={genForm.control}
                       name="consistencyModel"
-                      label="Consistency Model"
+                      label="Consistency model"
                       options={CONSISTENCY_MODELS}
                     />
-
                     <SelectField
                       control={genForm.control}
                       name="budget"
-                      label="Budget Posture"
+                      label="Budget posture"
                       options={BUDGET_LEVELS}
                     />
                   </div>
 
-                  <section className="grid gap-6 lg:grid-cols-2">
-                    <div className="rounded-2xl border bg-background p-4">
-                      <EditableStringList
-                        label="Functional Focus"
-                        description="Product capabilities to emphasize."
-                        values={genForm.watch("functionalFocus") ?? []}
-                        onChange={(values) =>
-                          genForm.setValue("functionalFocus", values, {
-                            shouldValidate: true,
-                          })
-                        }
-                        addLabel="Add Functional Focus"
-                        placeholder="e.g. Short URL generation, TTL cleanup"
-                      />
-                    </div>
-
-                    <div className="rounded-2xl border bg-background p-4">
-                      <EditableStringList
-                        label="Non-Functional Focus"
-                        description="Constraints to emphasize during review."
-                        values={genForm.watch("nonFunctionalFocus") ?? []}
-                        onChange={(values) =>
-                          genForm.setValue("nonFunctionalFocus", values, {
-                            shouldValidate: true,
-                          })
-                        }
-                        addLabel="Add Constraint"
-                        placeholder="e.g. Multi-region failover, rate limiting"
-                      />
-                    </div>
-                  </section>
+                  <div className="grid gap-6 border-t border-border/70 pt-6 lg:grid-cols-2">
+                    <EditableStringList
+                      label="Functional focus"
+                      description="Product capabilities to emphasize."
+                      values={genForm.watch("functionalFocus") ?? []}
+                      onChange={(values) =>
+                        genForm.setValue("functionalFocus", values, {
+                          shouldValidate: true,
+                        })
+                      }
+                      addLabel="Add focus item"
+                      placeholder="e.g. Short URL generation, TTL cleanup"
+                    />
+                    <EditableStringList
+                      label="Non-functional focus"
+                      description="Constraints to emphasize during review."
+                      values={genForm.watch("nonFunctionalFocus") ?? []}
+                      onChange={(values) =>
+                        genForm.setValue("nonFunctionalFocus", values, {
+                          shouldValidate: true,
+                        })
+                      }
+                      addLabel="Add constraint"
+                      placeholder="e.g. Multi-region failover, rate limiting"
+                    />
+                  </div>
                 </div>
-              )}
-            </div>
+              ) : null}
+            </section>
 
-            <div className="flex justify-end pt-2">
-              <Button type="submit" size="lg" disabled={isPending}>
+            <div className="flex items-center justify-end">
+              <button
+                type="submit"
+                disabled={isPending}
+                className="btn-tactile-primary button-press-motion inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[9px] px-5 text-[14px] font-medium disabled:cursor-not-allowed"
+              >
                 {isPending ? (
                   <>
-                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                    Generating Problem with AI...
+                    <Loader2 className="size-4 animate-spin" />
+                    Generating draft...
                   </>
                 ) : (
-                  <>
-                    <WandSparkles className="mr-2 h-5 w-5" />
-                    Generate Problem with AI
-                  </>
+                  "Generate problem draft"
                 )}
-              </Button>
+              </button>
             </div>
           </form>
         </Form>
       ) : (
         <Form {...saveForm}>
           <form
-            className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]"
+            key={draftVersion}
+            className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]"
             onSubmit={onSave}
           >
-            <div className="space-y-6">
-              <Tabs defaultValue="brief" className="space-y-6">
-                <TabsList className="grid h-auto w-full grid-cols-4 rounded-2xl bg-muted/40 p-1">
-                  <TabsTrigger value="brief">Brief</TabsTrigger>
-                  <TabsTrigger value="scope">Scope</TabsTrigger>
-                  <TabsTrigger value="scale">Scale</TabsTrigger>
-                  <TabsTrigger value="rubric">Rubric</TabsTrigger>
+            <div className="min-w-0">
+              <Tabs
+                value={activeTab}
+                onValueChange={setActiveTab}
+                className="space-y-5"
+              >
+                <TabsList className="grid h-10 w-full grid-cols-4 rounded-[10px] bg-muted p-1">
+                  <TabsTrigger
+                    value="brief"
+                    className="rounded-[7px] text-[13px] font-medium"
+                  >
+                    Brief
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="scope"
+                    className="rounded-[7px] text-[13px] font-medium"
+                  >
+                    Scope
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="scale"
+                    className="rounded-[7px] text-[13px] font-medium"
+                  >
+                    Scale
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="rubric"
+                    className="rounded-[7px] text-[13px] font-medium"
+                  >
+                    Rubric
+                  </TabsTrigger>
                 </TabsList>
 
-                <TabsContent value="brief" className="space-y-6">
-                  <section className="rounded-3xl border bg-card p-6 shadow-sm">
-                    <div className="grid gap-6 md:grid-cols-2">
+                <TabsContent value="brief" className="space-y-5">
+                  <section className="rounded-[16px] border border-border/80 bg-card p-5 sm:p-6">
+                    <div className="grid gap-5 md:grid-cols-2">
                       <FormField
                         control={saveForm.control}
                         name="title"
                         render={({ field }) => (
                           <FormItem className="md:col-span-2">
-                            <FormLabel>Problem Title</FormLabel>
+                            <FormLabel className="text-[13px] font-medium">
+                              Problem title
+                            </FormLabel>
                             <FormControl>
-                              <Input {...field} />
+                              <Input className="h-9 rounded-[8px]" {...field} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -685,9 +758,15 @@ export default function NewDesignProblemPage() {
                         name="description"
                         render={({ field }) => (
                           <FormItem className="md:col-span-2">
-                            <FormLabel>Description</FormLabel>
+                            <FormLabel className="text-[13px] font-medium">
+                              Description
+                            </FormLabel>
                             <FormControl>
-                              <Textarea rows={6} {...field} />
+                              <Textarea
+                                rows={5}
+                                className="rounded-[8px]"
+                                {...field}
+                              />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -699,9 +778,15 @@ export default function NewDesignProblemPage() {
                         name="companyContext"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Company Context</FormLabel>
+                            <FormLabel className="text-[13px] font-medium">
+                              Company context
+                            </FormLabel>
                             <FormControl>
-                              <Textarea rows={5} {...field} />
+                              <Textarea
+                                rows={4}
+                                className="rounded-[8px]"
+                                {...field}
+                              />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -713,9 +798,15 @@ export default function NewDesignProblemPage() {
                         name="scenario"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Scenario</FormLabel>
+                            <FormLabel className="text-[13px] font-medium">
+                              Scenario
+                            </FormLabel>
                             <FormControl>
-                              <Textarea rows={5} {...field} />
+                              <Textarea
+                                rows={4}
+                                className="rounded-[8px]"
+                                {...field}
+                              />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -737,7 +828,7 @@ export default function NewDesignProblemPage() {
                       <SelectField
                         control={saveForm.control}
                         name="interviewRole"
-                        label="Target Role"
+                        label="Target role"
                         options={INTERVIEW_ROLES}
                       />
 
@@ -746,18 +837,30 @@ export default function NewDesignProblemPage() {
                         name="estimatedDurationMinutes"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Duration (minutes)</FormLabel>
+                            <FormLabel className="text-[13px] font-medium">
+                              Duration (min)
+                            </FormLabel>
                             <FormControl>
                               <Input
                                 type="number"
                                 min={30}
                                 max={90}
-                                value={field.value}
-                                onChange={(event) =>
-                                  field.onChange(
-                                    Number(event.target.value || 45),
-                                  )
+                                className="h-9 rounded-[8px] tabular-nums"
+                                value={
+                                  Number.isNaN(field.value) ? "" : field.value
                                 }
+                                onChange={(event) => {
+                                  const raw = event.target.value;
+                                  field.onChange(
+                                    raw === "" ? Number.NaN : Number(raw),
+                                  );
+                                }}
+                                onBlur={() => {
+                                  if (Number.isNaN(field.value)) {
+                                    field.onChange(45);
+                                  }
+                                  field.onBlur();
+                                }}
                               />
                             </FormControl>
                             <FormMessage />
@@ -767,49 +870,49 @@ export default function NewDesignProblemPage() {
                     </div>
                   </section>
 
-                  <section className="rounded-3xl border bg-card p-6 shadow-sm">
+                  <section className="rounded-[16px] border border-border/80 bg-card p-5 sm:p-6">
                     <EditableStringList
                       label="Tags"
-                      description="Short discoverable labels used for search and categorization."
+                      description="Short labels used for filtering and search."
                       values={saveForm.watch("tags")}
                       onChange={(values) =>
                         saveForm.setValue("tags", values, {
                           shouldValidate: true,
                         })
                       }
-                      addLabel="Add Tag"
+                      addLabel="Add tag"
                       placeholder="e.g. sharding"
                     />
                   </section>
                 </TabsContent>
 
-                <TabsContent value="scope" className="space-y-6">
+                <TabsContent value="scope" className="space-y-5">
                   <TwoColumnLists
                     left={
                       <EditableStringList
-                        label="Functional Requirements"
-                        description="What the candidate must support."
+                        label="Functional requirements"
+                        description="Capabilities the candidate must support."
                         values={saveForm.watch("functionalReqs")}
                         onChange={(values) =>
                           saveForm.setValue("functionalReqs", values, {
                             shouldValidate: true,
                           })
                         }
-                        addLabel="Add Requirement"
+                        addLabel="Add requirement"
                         placeholder="e.g. Users can publish content"
                       />
                     }
                     right={
                       <EditableStringList
-                        label="Non-Functional Requirements"
-                        description="Scale, latency, durability, and operational constraints."
+                        label="Non-functional requirements"
+                        description="Scale, latency, durability, and reliability."
                         values={saveForm.watch("nonFunctionalReqs")}
                         onChange={(values) =>
                           saveForm.setValue("nonFunctionalReqs", values, {
                             shouldValidate: true,
                           })
                         }
-                        addLabel="Add Constraint"
+                        addLabel="Add constraint"
                         placeholder="e.g. P99 read latency under 400ms"
                       />
                     }
@@ -818,29 +921,29 @@ export default function NewDesignProblemPage() {
                   <TwoColumnLists
                     left={
                       <EditableStringList
-                        label="In Scope"
-                        description="What the candidate should actively solve during the interview."
+                        label="In scope"
+                        description="What candidates should design during the session."
                         values={saveForm.watch("inScope")}
                         onChange={(values) =>
                           saveForm.setValue("inScope", values, {
                             shouldValidate: true,
                           })
                         }
-                        addLabel="Add Scope Item"
+                        addLabel="Add in-scope item"
                         placeholder="e.g. API design and data model"
                       />
                     }
                     right={
                       <EditableStringList
-                        label="Out Of Scope"
-                        description="Guardrails that keep the discussion interview-sized."
+                        label="Out of scope"
+                        description="Guardrails that keep the prompt time-boxed."
                         values={saveForm.watch("outOfScope")}
                         onChange={(values) =>
                           saveForm.setValue("outOfScope", values, {
                             shouldValidate: true,
                           })
                         }
-                        addLabel="Add Exclusion"
+                        addLabel="Add exclusion"
                         placeholder="e.g. Billing system"
                       />
                     }
@@ -849,8 +952,8 @@ export default function NewDesignProblemPage() {
                   <TwoColumnLists
                     left={
                       <EditableStringList
-                        label="Architecture Considerations"
-                        description="Specific tradeoffs the reviewer should expect the candidate to address."
+                        label="Architecture considerations"
+                        description="Key trade-offs reviewers expect candidates to cover."
                         values={saveForm.watch("architectureConsiderations")}
                         onChange={(values) =>
                           saveForm.setValue(
@@ -861,49 +964,49 @@ export default function NewDesignProblemPage() {
                             },
                           )
                         }
-                        addLabel="Add Consideration"
+                        addLabel="Add consideration"
                         placeholder="e.g. Cache invalidation strategy"
                       />
                     }
                     right={
                       <EditableStringList
-                        label="Follow-Up Prompts"
-                        description="Scenario twists for deeper interview rounds."
+                        label="Follow-up prompts"
+                        description="Twist scenarios for deeper rounds."
                         values={saveForm.watch("followUps")}
                         onChange={(values) =>
                           saveForm.setValue("followUps", values, {
                             shouldValidate: true,
                           })
                         }
-                        addLabel="Add Follow-Up"
+                        addLabel="Add follow-up"
                         placeholder="e.g. Traffic spikes 10x during live events"
                       />
                     }
                   />
                 </TabsContent>
 
-                <TabsContent value="scale" className="space-y-6">
-                  <section className="rounded-3xl border bg-card p-6 shadow-sm">
-                    <div className="grid gap-6 md:grid-cols-2">
+                <TabsContent value="scale" className="space-y-5">
+                  <section className="rounded-[16px] border border-border/80 bg-card p-5 sm:p-6">
+                    <div className="grid gap-5 md:grid-cols-2">
                       <NestedTextField
                         control={saveForm.control}
                         name="scaleProfile.dailyActiveUsers"
-                        label="Daily Active Users"
+                        label="Daily active users"
                       />
                       <NestedTextField
                         control={saveForm.control}
                         name="scaleProfile.peakRequestsPerSecond"
-                        label="Peak Requests Per Second"
+                        label="Peak requests / sec"
                       />
                       <NestedTextField
                         control={saveForm.control}
                         name="scaleProfile.readWriteRatio"
-                        label="Read / Write Ratio"
+                        label="Read / write ratio"
                       />
                       <NestedTextField
                         control={saveForm.control}
                         name="scaleProfile.averagePayloadSize"
-                        label="Average Payload Size"
+                        label="Average payload size"
                       />
                       <NestedTextField
                         control={saveForm.control}
@@ -918,17 +1021,17 @@ export default function NewDesignProblemPage() {
                       <NestedTextField
                         control={saveForm.control}
                         name="scaleProfile.dataRetention"
-                        label="Data Retention"
+                        label="Data retention"
                       />
                       <NestedTextField
                         control={saveForm.control}
                         name="scaleProfile.growthExpectation"
-                        label="Growth Expectation"
+                        label="Growth expectation"
                       />
                       <SelectField
                         control={saveForm.control}
                         name="scaleProfile.consistencyModel"
-                        label="Consistency Model"
+                        label="Consistency model"
                         options={CONSISTENCY_MODELS}
                       />
                       <SelectField
@@ -943,8 +1046,8 @@ export default function NewDesignProblemPage() {
                   <TwoColumnLists
                     left={
                       <EditableStringList
-                        label="Primary Regions"
-                        description="Regions the design should explicitly support."
+                        label="Primary regions"
+                        description="Regions the architecture should support."
                         values={saveForm.watch("scaleProfile.primaryRegions")}
                         onChange={(values) =>
                           saveForm.setValue(
@@ -955,33 +1058,33 @@ export default function NewDesignProblemPage() {
                             },
                           )
                         }
-                        addLabel="Add Region"
+                        addLabel="Add region"
                         placeholder="e.g. us-west-2"
                       />
                     }
                     right={
                       <EditableStringList
                         label="Compliance"
-                        description="Regulatory or contractual requirements."
+                        description="Regulatory or contractual constraints."
                         values={saveForm.watch("scaleProfile.compliance")}
                         onChange={(values) =>
                           saveForm.setValue("scaleProfile.compliance", values, {
                             shouldValidate: true,
                           })
                         }
-                        addLabel="Add Compliance Requirement"
+                        addLabel="Add compliance item"
                         placeholder="e.g. SOC 2"
                       />
                     }
                   />
                 </TabsContent>
 
-                <TabsContent value="rubric" className="space-y-6">
+                <TabsContent value="rubric" className="space-y-5">
                   <TwoColumnLists
                     left={
                       <EditableStringList
-                        label="Must-Have Components"
-                        description="Baseline expectations for a passing design."
+                        label="Must-have components"
+                        description="Baseline expectations for a passing diagram."
                         values={saveForm.watch(
                           "evaluationRubric.mustHaveComponents",
                         )}
@@ -992,14 +1095,14 @@ export default function NewDesignProblemPage() {
                             { shouldValidate: true },
                           )
                         }
-                        addLabel="Add Must-Have"
+                        addLabel="Add must-have"
                         placeholder="e.g. Read cache or CDN"
                       />
                     }
                     right={
                       <EditableStringList
-                        label="Bonus Points"
-                        description="Signals of a more mature or nuanced solution."
+                        label="Bonus points"
+                        description="Signals of a stronger architectural solution."
                         values={saveForm.watch("evaluationRubric.bonusPoints")}
                         onChange={(values) =>
                           saveForm.setValue(
@@ -1010,87 +1113,83 @@ export default function NewDesignProblemPage() {
                             },
                           )
                         }
-                        addLabel="Add Bonus Criterion"
-                        placeholder="e.g. Clear hot key mitigation"
+                        addLabel="Add bonus item"
+                        placeholder="e.g. Clear hot-key mitigation"
                       />
                     }
                   />
 
-                  <section className="rounded-3xl border bg-card p-6 shadow-sm">
+                  <section className="rounded-[16px] border border-border/80 bg-card p-5 sm:p-6">
                     <EditableStringList
-                      label="Red Flags"
-                      description="Common mistakes the evaluator should call out strongly."
+                      label="Red flags"
+                      description="Mistakes the evaluator should penalize."
                       values={saveForm.watch("evaluationRubric.redFlags")}
                       onChange={(values) =>
                         saveForm.setValue("evaluationRubric.redFlags", values, {
                           shouldValidate: true,
                         })
                       }
-                      addLabel="Add Red Flag"
-                      placeholder="e.g. Single write-primary with no failover plan"
+                      addLabel="Add red flag"
+                      placeholder="e.g. Single write primary with no failover"
                     />
                   </section>
                 </TabsContent>
               </Tabs>
             </div>
 
-            <div className="space-y-6">
-              <div className="sticky top-6 rounded-3xl border bg-card p-6 shadow-sm">
-                <div className="space-y-4">
-                  <h2 className="text-lg font-semibold">Launch Checklist</h2>
-                  <div className="space-y-3 text-sm">
-                    <SummaryRow
-                      label="Requirements"
-                      value={String(totalRequirements)}
-                    />
-                    <SummaryRow
-                      label="Follow-Ups"
-                      value={String(totalFollowUps)}
-                    />
-                    <SummaryRow label="Tags" value={String(totalTags)} />
-                    <SummaryRow
-                      label="Duration"
-                      value={`${saveForm.watch("estimatedDurationMinutes")}m`}
-                    />
-                    <SummaryRow
-                      label="Target Role"
-                      value={formatLabel(saveForm.watch("interviewRole"))}
-                    />
-                  </div>
-                </div>
+            <aside className="space-y-4">
+              <div className="sticky top-6 space-y-5 rounded-[16px] border border-border/80 bg-card p-5">
+                <h2 className="text-[14px] font-semibold text-foreground">
+                  Publish summary
+                </h2>
 
-                <div className="mt-6 rounded-2xl bg-muted/40 p-4 text-sm text-muted-foreground">
-                  This challenge now includes scope, scale profile, evaluation
-                  rubric, and follow-up scenarios so the practice flow can feel
-                  much closer to a real interview loop.
-                </div>
+                <dl className="divide-y divide-border/60 text-[13px]">
+                  <SummaryRow
+                    label="Requirements"
+                    value={String(totalRequirements)}
+                  />
+                  <SummaryRow
+                    label="Follow-ups"
+                    value={String(totalFollowUps)}
+                  />
+                  <SummaryRow label="Tags" value={String(totalTags)} />
+                  <SummaryRow
+                    label="Duration"
+                    value={`${saveForm.watch("estimatedDurationMinutes")} min`}
+                  />
+                  <SummaryRow
+                    label="Target role"
+                    value={formatLabel(saveForm.watch("interviewRole"))}
+                  />
+                </dl>
 
-                <div className="mt-6 space-y-3">
-                  <Button type="submit" className="w-full" disabled={isSaving}>
+                <div className="space-y-2 pt-1">
+                  <button
+                    type="submit"
+                    disabled={isSaving}
+                    className="btn-tactile-primary button-press-motion inline-flex h-9.5 w-full cursor-pointer items-center justify-center gap-2 rounded-[9px] px-4 text-[13.5px] font-medium disabled:cursor-not-allowed"
+                  >
                     {isSaving ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      <Loader2 className="size-4 animate-spin" />
                     ) : (
-                      <Save className="mr-2 h-4 w-4" />
+                      <Save className="size-4" />
                     )}
-                    Save To Library
-                  </Button>
-                  <Button
+                    Save to library
+                  </button>
+                  <button
                     type="button"
-                    variant="outline"
-                    className="w-full"
                     onClick={onGenerate}
                     disabled={isPending}
+                    className="btn-tactile-outline button-press-motion inline-flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-[9px] px-4 text-[13px] font-medium disabled:cursor-not-allowed"
                   >
                     {isPending ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <Sparkles className="mr-2 h-4 w-4" />
-                    )}
-                    Regenerate From Brief
-                  </Button>
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : null}
+                    Regenerate from brief
+                  </button>
                 </div>
               </div>
-            </div>
+            </aside>
           </form>
         </Form>
       )}
@@ -1098,29 +1197,11 @@ export default function NewDesignProblemPage() {
   );
 }
 
-function MetricCard({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: ComponentType<{ className?: string }>;
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="rounded-2xl border bg-card/70 p-5 shadow-sm">
-      <Icon className="h-5 w-5 text-primary" />
-      <div className="mt-4 text-sm font-medium">{label}</div>
-      <div className="mt-1 text-sm text-muted-foreground">{value}</div>
-    </div>
-  );
-}
-
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between rounded-xl border bg-background/60 px-3 py-2">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="font-medium">{value}</span>
+    <div className="flex items-center justify-between py-2.5">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="font-medium text-foreground tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -1133,9 +1214,13 @@ function TwoColumnLists({
   right: ReactNode;
 }) {
   return (
-    <section className="grid gap-6 lg:grid-cols-2">
-      <div className="rounded-3xl border bg-card p-6 shadow-sm">{left}</div>
-      <div className="rounded-3xl border bg-card p-6 shadow-sm">{right}</div>
+    <section className="grid gap-5 lg:grid-cols-2">
+      <div className="rounded-[16px] border border-border/80 bg-card p-5 sm:p-6">
+        {left}
+      </div>
+      <div className="rounded-[16px] border border-border/80 bg-card p-5 sm:p-6">
+        {right}
+      </div>
     </section>
   );
 }
@@ -1155,63 +1240,76 @@ function EditableStringList({
   addLabel: string;
   placeholder: string;
 }) {
-  const occurrenceCounts = new Map<string, number>();
+  const [rowIds, setRowIds] = useState<string[]>(() =>
+    values.map(() => crypto.randomUUID()),
+  );
+  const stableIds =
+    rowIds.length === values.length
+      ? rowIds
+      : values.map((_, index) => rowIds[index] ?? `row-${index}`);
 
   return (
-    <div className="space-y-4">
-      <div>
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold">{label}</h3>
-          <Badge variant="secondary" className="font-mono">
+    <div className="space-y-3.5">
+      <div className="space-y-0.5">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-[13.5px] font-semibold text-foreground">
+            {label}
+          </h3>
+          <span className="text-[12px] font-medium text-muted-foreground tabular-nums">
             {values.filter(Boolean).length}
-          </Badge>
+          </span>
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+        <p className="text-[12.5px] text-muted-foreground">{description}</p>
       </div>
 
-      <div className="space-y-3">
-        {values.map((value, index) => {
-          const occurrence = (occurrenceCounts.get(value) ?? 0) + 1;
-          occurrenceCounts.set(value, occurrence);
-          const itemKey = `${label}-${value || "empty"}-${occurrence}`;
-
-          return (
-            <div key={itemKey} className="group relative">
-              <Input
-                value={value}
-                onChange={(event) => {
-                  const next = [...values];
-                  next[index] = event.target.value;
-                  onChange(next);
-                }}
-                placeholder={placeholder}
-                className="pr-10"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="absolute right-1 top-1 h-7 w-7 opacity-0 transition-opacity group-hover:opacity-100"
-                onClick={() =>
-                  onChange(values.filter((_, item) => item !== index))
-                }
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </div>
-          );
-        })}
+      <div className="space-y-2">
+        {values.map((value, index) => (
+          <div key={stableIds[index]} className="flex items-center gap-1.5">
+            <Input
+              value={value}
+              onChange={(event) => {
+                const next = [...values];
+                next[index] = event.target.value;
+                onChange(next);
+              }}
+              placeholder={placeholder}
+              className="h-9 min-w-0 flex-1 rounded-[8px] text-[13px]"
+            />
+            <button
+              type="button"
+              aria-label={`Remove ${label} item ${index + 1}`}
+              onClick={() => {
+                setRowIds((prev) =>
+                  prev
+                    .slice(0, values.length)
+                    .filter((_, item) => item !== index),
+                );
+                onChange(values.filter((_, item) => item !== index));
+              }}
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[7px] text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:text-rose-400"
+            >
+              <Trash2 className="size-3.5" />
+            </button>
+          </div>
+        ))}
       </div>
 
-      <Button
+      <button
         type="button"
-        variant="outline"
-        className="w-full border-dashed"
-        onClick={() => onChange([...values, ""])}
+        onClick={() => {
+          setRowIds((prev) => {
+            const synced = values.map(
+              (_, index) => prev[index] ?? crypto.randomUUID(),
+            );
+            return [...synced, crypto.randomUUID()];
+          });
+          onChange([...values, ""]);
+        }}
+        className="inline-flex h-8.5 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-dashed border-border bg-transparent text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        <Plus className="mr-2 h-4 w-4" />
+        <Plus className="size-3.5" />
         {addLabel}
-      </Button>
+      </button>
     </div>
   );
 }
@@ -1233,10 +1331,10 @@ function SelectField<TFieldValues extends FieldValues>({
       name={name}
       render={({ field }) => (
         <FormItem>
-          <FormLabel>{label}</FormLabel>
+          <FormLabel className="text-[13px] font-medium">{label}</FormLabel>
           <Select value={field.value} onValueChange={field.onChange}>
             <FormControl>
-              <SelectTrigger className="w-full">
+              <SelectTrigger className="h-9 w-full rounded-[8px] text-[13px]">
                 <SelectValue />
               </SelectTrigger>
             </FormControl>
@@ -1270,9 +1368,9 @@ function NestedTextField<TFieldValues extends FieldValues>({
       name={name}
       render={({ field }) => (
         <FormItem>
-          <FormLabel>{label}</FormLabel>
+          <FormLabel className="text-[13px] font-medium">{label}</FormLabel>
           <FormControl>
-            <Input {...field} />
+            <Input className="h-9 rounded-[8px] text-[13px]" {...field} />
           </FormControl>
           <FormMessage />
         </FormItem>

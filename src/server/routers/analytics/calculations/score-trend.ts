@@ -7,7 +7,7 @@ export function calculateScoreTrend(interviews: InterviewWithReport[]) {
     (i) => i.status === INTERVIEW_STATUS.COMPLETED && i.report,
   );
 
-  // Group by date - Use local date to avoid timezone shift
+  // Group by sortable YYYY-MM-DD local date key to avoid timezone drift and alphabetical sorting bugs
   const byDate = new Map<string, { scores: number[]; count: number }>();
 
   for (const interview of completed) {
@@ -20,10 +20,10 @@ export function calculateScoreTrend(interviews: InterviewWithReport[]) {
     byDate.set(dateKey, existing);
   }
 
-  // Convert to array and format
   return Array.from(byDate.entries())
-    .map(([date, data]) => ({
-      date: formatDateShort(date),
+    .sort(([keyA], [keyB]) => keyA.localeCompare(keyB))
+    .map(([dateKey, data]) => ({
+      date: formatDateShort(dateKey),
       score:
         data.scores.length > 0
           ? Math.round(
@@ -31,6 +31,5 @@ export function calculateScoreTrend(interviews: InterviewWithReport[]) {
             )
           : 0,
       interviews: data.count,
-    }))
-    .sort((a, b) => a.date.localeCompare(b.date));
+    }));
 }

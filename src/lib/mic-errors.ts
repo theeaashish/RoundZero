@@ -1,11 +1,12 @@
 const MIC_ERROR_MESSAGES: Record<string, string> = {
-  NotAllowedError: "Microphone blocked — allow access from the address bar",
+  NotAllowedError:
+    "Microphone access is blocked. Allow it in your browser’s site settings, then try again.",
   PermissionDeniedError:
-    "Microphone blocked — allow access from the address bar",
-  NotFoundError: "No microphone found on this device",
-  DevicesNotFoundError: "No microphone found on this device",
-  OverconstrainedError: "No microphone found on this device",
-  NotReadableError: "Microphone is busy — close other apps using it",
+    "Microphone access is blocked. Allow it in your browser’s site settings, then try again.",
+  NotFoundError: "Connect a microphone, then try again.",
+  DevicesNotFoundError: "Connect a microphone, then try again.",
+  OverconstrainedError: "Connect a microphone, then try again.",
+  NotReadableError: "Close other apps using your microphone, then try again.",
 };
 
 const getErrorName = (error: unknown): string =>

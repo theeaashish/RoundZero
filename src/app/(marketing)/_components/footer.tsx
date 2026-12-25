@@ -1,177 +1,91 @@
-"use client";
-
-import { motion } from "framer-motion";
-import {
-  ArrowRight,
-  Github,
-  Linkedin,
-  Mail,
-  Target,
-  Twitter,
-} from "lucide-react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { RoundZeroLogo } from "./brand-mark";
 
-const footerLinks = {
-  product: [
-    { label: "Features", href: "#features" },
-    { label: "Pricing", href: "#pricing" },
-    { label: "Demo", href: "#demo" },
-    { label: "Changelog", href: "#" },
-  ],
-  company: [
-    { label: "About", href: "#" },
-    { label: "Blog", href: "#" },
-    { label: "Careers", href: "#" },
-    { label: "Press Kit", href: "#" },
-  ],
-  resources: [
-    { label: "Documentation", href: "#" },
-    { label: "Help Center", href: "#" },
-    { label: "Community", href: "#" },
-    { label: "Contact", href: "#" },
-  ],
-  legal: [
-    { label: "Privacy Policy", href: "#" },
-    { label: "Terms of Service", href: "#" },
-    { label: "Cookie Policy", href: "#" },
-  ],
-};
-
-const socialLinks = [
-  { icon: Twitter, href: "#", label: "Twitter" },
-  { icon: Linkedin, href: "#", label: "LinkedIn" },
-  { icon: Github, href: "#", label: "GitHub" },
-];
-
-function FooterColumn({
-  title,
-  links,
-}: {
-  title: string;
-  links: readonly { label: string; href: string }[];
-}) {
-  return (
-    <div>
-      <h4 className="text-sm font-medium">{title}</h4>
-      <ul className="mt-4 space-y-2.5">
-        {links.map((link) => (
-          <li key={link.label}>
-            <Link
-              href={link.href}
-              className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {link.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+interface FooterLink {
+  label: string;
+  href: string;
 }
+
+interface FooterGroup {
+  heading: string;
+  links: readonly FooterLink[];
+}
+
+const FOOTER_GROUPS: readonly FooterGroup[] = [
+  {
+    heading: "Product",
+    links: [
+      { label: "Practice modes", href: "/#modes" },
+      { label: "Scorecard", href: "/#scorecard" },
+      { label: "Features", href: "/#features" },
+      { label: "How it works", href: "/#how-it-works" },
+      { label: "FAQ", href: "/#faq" },
+    ],
+  },
+  {
+    heading: "Workspace",
+    links: [
+      { label: "Dashboard", href: "/dashboard" },
+      { label: "New interview", href: "/dashboard/interview/create" },
+      { label: "System design arena", href: "/dashboard/practice/design" },
+      { label: "Analytics", href: "/dashboard/analytics" },
+    ],
+  },
+  {
+    heading: "Account",
+    links: [
+      { label: "Pricing", href: "/pricing" },
+      { label: "Sign in", href: "/sign-in" },
+      { label: "Billing", href: "/dashboard/billing" },
+      { label: "Settings", href: "/dashboard/settings" },
+    ],
+  },
+] as const;
 
 export function Footer() {
   return (
-    <footer className="border-t border-border">
-      {/* CTA */}
-      <div className="py-20 lg:py-28">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <motion.div
-            className="mx-auto max-w-2xl text-center"
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.5 }}
-          >
-            <h2 className="text-balance font-heading text-3xl font-medium tracking-tight sm:text-4xl">
-              Ready for your next interview?
-            </h2>
-            <p className="mx-auto mt-4 max-w-xl text-pretty text-base leading-relaxed text-muted-foreground">
-              Start with a free practice loop today. Your first scorecard is a
-              few minutes away.
+    <footer className="border-t border-black/[0.06] bg-[#fafafa] dark:border-white/[0.07] dark:bg-[#0d0d0d]">
+      <div className="mx-auto w-full max-w-[1060px] px-4 pt-12 pb-10 sm:px-6 sm:pt-16 sm:pb-12">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] lg:gap-x-10">
+          <div className="col-span-2 sm:col-span-3 lg:col-span-1">
+            <Link
+              href="/"
+              aria-label="RoundZero home"
+              className="-ms-1 inline-flex items-center rounded-lg p-1 transition-colors hover:bg-black/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 dark:hover:bg-white/[0.06]"
+            >
+              <RoundZeroLogo />
+            </Link>
+
+            <p className="mt-3 max-w-[28ch] text-pretty text-[13.5px] leading-[1.6] text-neutral-500 dark:text-neutral-400">
+              Low-latency AI mock interviews with full-duplex voice,
+              resume-grounded follow-ups, and system design load simulation.
             </p>
-            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Button size="lg" asChild>
-                <Link href="/sign-in">
-                  Start practicing for free
-                  <ArrowRight />
-                </Link>
-              </Button>
-              <Button size="lg" variant="outline" asChild>
-                <Link href="#demo">See a demo</Link>
-              </Button>
+          </div>
+
+          {FOOTER_GROUPS.map((group) => (
+            <div key={group.heading} className="min-w-0">
+              <h3 className="text-[12.5px] font-medium tracking-[-0.01em] text-neutral-900 dark:text-neutral-100">
+                {group.heading}
+              </h3>
+              <ul className="mt-3.5 flex flex-col gap-2.5">
+                {group.links.map((item) => (
+                  <li key={item.label}>
+                    <Link
+                      href={item.href}
+                      className="inline-block rounded-sm py-0.5 text-[13.5px] text-neutral-500 transition-colors hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 dark:text-neutral-400 dark:hover:text-neutral-100"
+                    >
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </div>
-          </motion.div>
+          ))}
         </div>
-      </div>
 
-      {/* Main footer */}
-      <div className="border-t border-border py-14 lg:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 gap-10 md:grid-cols-6 lg:gap-12">
-            {/* Brand + newsletter */}
-            <div className="col-span-2">
-              <Link href="/" className="flex items-center gap-2.5">
-                <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <Target className="size-4 stroke-[2.25]" />
-                </span>
-                <span className="font-heading text-[15px] font-semibold tracking-tight">
-                  RoundZero
-                </span>
-              </Link>
-              <p className="mt-5 max-w-xs text-sm leading-relaxed text-muted-foreground">
-                AI-powered interview practice with structured, honest feedback.
-              </p>
-
-              <div className="mt-6 max-w-xs space-y-2.5">
-                <p className="text-sm font-medium">Product updates</p>
-                <form
-                  onSubmit={(e) => e.preventDefault()}
-                  className="flex gap-2"
-                >
-                  <Input
-                    type="email"
-                    required
-                    placeholder="you@example.com"
-                    aria-label="Email address"
-                    className="h-9"
-                  />
-                  <Button type="submit" size="icon" className="size-9 shrink-0">
-                    <Mail />
-                    <span className="sr-only">Subscribe</span>
-                  </Button>
-                </form>
-                <p className="text-xs text-muted-foreground">
-                  No spam. Unsubscribe anytime.
-                </p>
-              </div>
-            </div>
-
-            <FooterColumn title="Product" links={footerLinks.product} />
-            <FooterColumn title="Company" links={footerLinks.company} />
-            <FooterColumn title="Resources" links={footerLinks.resources} />
-            <FooterColumn title="Legal" links={footerLinks.legal} />
-          </div>
-
-          {/* Bottom bar */}
-          <div className="mt-12 flex flex-col items-center justify-between gap-6 border-t border-border pt-8 sm:flex-row">
-            <p className="text-sm text-muted-foreground">
-              © {new Date().getFullYear()} RoundZero. All rights reserved.
-            </p>
-            <div className="flex items-center gap-1">
-              {socialLinks.map((social) => (
-                <Link
-                  key={social.label}
-                  href={social.href}
-                  aria-label={social.label}
-                  className="flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                >
-                  <social.icon className="size-4" />
-                </Link>
-              ))}
-            </div>
-          </div>
+        <div className="mt-12 flex flex-col gap-2 border-t border-black/[0.06] pt-6 text-xs text-neutral-600 sm:mt-14 sm:flex-row sm:items-center sm:justify-between dark:border-white/[0.07] dark:text-neutral-400">
+          <p>© {new Date().getFullYear()} RoundZero</p>
+          <p>Deepgram · Gemini · PostgreSQL · React Flow · Stripe</p>
         </div>
       </div>
     </footer>

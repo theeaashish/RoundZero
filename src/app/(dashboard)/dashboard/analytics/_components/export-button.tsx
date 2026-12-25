@@ -1,14 +1,10 @@
 "use client";
 
-import { PDFDownloadLink } from "@react-pdf/renderer";
 import { Download, Loader2 } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { toast } from "sonner";
 import { UpgradePlanDialog } from "@/components/upgrade-plan-dialog";
 import type { AnalyticsData, Period } from "../_hooks/use-analytics";
-import { AnalyticsReportPDF } from "./analytics-pdf-report";
-
-const emptySubscribe = () => () => {};
 
 interface ExportButtonProps {
   data?: AnalyticsData;
@@ -32,39 +28,61 @@ const getPeriodLabel = (period: Period) => {
   }
 };
 
+async function downloadAnalyticsPdf(
+  data: AnalyticsData,
+  periodLabel: string,
+  fileName: string,
+) {
+  const [{ pdf }, { AnalyticsReportPDF }] = await Promise.all([
+    import("@react-pdf/renderer"),
+    import("./analytics-pdf-report"),
+  ]);
+  const blob = await pdf(
+    <AnalyticsReportPDF data={data} periodLabel={periodLabel} />,
+  ).toBlob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function ExportButton({
   data,
   isLoading,
   period,
   canExport,
 }: ExportButtonProps) {
-  const isClient = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false,
-  );
+  const [isExporting, setIsExporting] = useState(false);
   const [showUpgradeDialog, setShowUpgradeDialog] = useState(false);
 
-  if (!isClient || isLoading) {
+  if (isLoading) {
     return (
-      <Button variant="outline" size="sm" disabled>
-        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-        Export
-      </Button>
+      <button
+        type="button"
+        disabled
+        className="btn-tactile-outline inline-flex h-8.5 items-center gap-1.5 rounded-[9px] px-3 text-[12.5px] font-medium whitespace-nowrap"
+      >
+        <Loader2 className="size-3.5 animate-spin" strokeWidth={1.85} />
+        Export PDF
+      </button>
     );
   }
 
   if (!data || !canExport) {
     return (
       <>
-        <Button
-          variant="outline"
-          size="sm"
+        <button
+          type="button"
           onClick={() => setShowUpgradeDialog(true)}
+          className="btn-tactile-outline button-press-motion inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-[9px] px-3 text-[12.5px] font-medium whitespace-nowrap"
         >
-          <Download className="mr-2 h-4 w-4" />
-          Upgrade to export
-        </Button>
+          <Download className="size-3.5" strokeWidth={1.75} />
+          Export PDF
+        </button>
 
         <UpgradePlanDialog
           open={showUpgradeDialog}
@@ -81,21 +99,31 @@ export function ExportButton({
   const periodLabel = getPeriodLabel(period);
   const fileName = `roundzero-analytics-${period}.pdf`;
 
+  const handleExport = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      await downloadAnalyticsPdf(data, periodLabel, fileName);
+    } catch {
+      toast.error("Could not export PDF. Please try again.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return (
-    <PDFDownloadLink
-      document={<AnalyticsReportPDF data={data} periodLabel={periodLabel} />}
-      fileName={fileName}
+    <button
+      type="button"
+      onClick={handleExport}
+      disabled={isExporting}
+      className="btn-tactile-outline button-press-motion inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-[9px] px-3 text-[12.5px] font-medium whitespace-nowrap disabled:cursor-not-allowed"
     >
-      {({ loading }) => (
-        <Button className="cursor-pointer" variant="outline" disabled={loading}>
-          {loading ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <Download className="mr-2 h-4 w-4" />
-          )}
-          Export
-        </Button>
+      {isExporting ? (
+        <Loader2 className="size-3.5 animate-spin" strokeWidth={1.85} />
+      ) : (
+        <Download className="size-3.5" strokeWidth={1.75} />
       )}
-    </PDFDownloadLink>
+      Export PDF
+    </button>
   );
 }

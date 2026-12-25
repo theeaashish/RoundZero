@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** Formats a duration in seconds as `mm:ss`. Minutes are not capped at 60. */
 export function formatDuration(totalSeconds: number) {
@@ -12,23 +12,34 @@ export function formatDuration(totalSeconds: number) {
 }
 
 /**
- * Elapsed interview time in seconds. Seeded from the persisted `durationSec` so
- * a resumed session picks up where it left off, then ticks once a second only
+ * Elapsed interview time in seconds. Seeded once per session ID from the
+ * persisted `durationSec` so a resumed session picks up where it left off
+ * without resetting on background refetches, then ticks once a second only
  * while the interview is actually running.
  */
 export function useSessionTimer(
-  source: { durationSec: number } | null | undefined,
+  source: { id?: string; durationSec: number } | null | undefined,
   isRunning: boolean,
 ) {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const seededKeyRef = useRef<string | null>(null);
+  const sourceId = source?.id;
+  const sourceDurationSec = source?.durationSec;
 
   useEffect(() => {
-    if (!source) {
+    if (sourceDurationSec === undefined) {
+      seededKeyRef.current = null;
       return;
     }
 
-    setElapsedSeconds(source.durationSec);
-  }, [source]);
+    const seedKey = sourceId ?? "__seeded__";
+    if (seededKeyRef.current === seedKey) {
+      return;
+    }
+
+    seededKeyRef.current = seedKey;
+    setElapsedSeconds(sourceDurationSec);
+  }, [sourceId, sourceDurationSec]);
 
   useEffect(() => {
     if (!isRunning) {

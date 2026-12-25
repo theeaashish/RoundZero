@@ -1,28 +1,25 @@
 "use client";
 
 import type { DeepPartial } from "ai";
-import { CheckCircle2, Lightbulb, Loader2, XCircle } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
   PolarAngleAxis,
   PolarGrid,
+  PolarRadiusAxis,
   Radar,
   RadarChart,
   XAxis,
   YAxis,
 } from "recharts";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   type ChartConfig,
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
   SheetContent,
@@ -32,8 +29,6 @@ import {
 } from "@/components/ui/sheet";
 import type { ArchitectureEvaluation } from "@/lib/architecture-evaluation";
 import { cn } from "@/lib/utils";
-
-// ── Types ──
 
 type CategoryScores = NonNullable<ArchitectureEvaluation["categoryScores"]>;
 
@@ -45,43 +40,26 @@ interface EvaluationResultsSheetProps {
   isStreaming?: boolean;
 }
 
-// ── Config Maps ──
-
-const CATEGORY_META: Record<
-  keyof CategoryScores,
-  { label: string; color: string }
-> = {
-  scalability: { label: "Scalability", color: "hsl(262, 83%, 58%)" },
-  reliability: { label: "Reliability", color: "hsl(160, 60%, 45%)" },
-  availability: { label: "Availability", color: "hsl(217, 91%, 60%)" },
-  performance: { label: "Performance", color: "hsl(38, 92%, 60%)" },
-  security: { label: "Security", color: "hsl(0, 72%, 55%)" },
-  maintainability: { label: "Maintainability", color: "hsl(190, 90%, 48%)" },
-  costOptimization: { label: "Cost", color: "hsl(80, 65%, 50%)" },
+const CATEGORY_LABELS: Record<keyof CategoryScores, string> = {
+  scalability: "Scalability",
+  reliability: "Reliability",
+  availability: "Availability",
+  performance: "Performance",
+  security: "Security",
+  maintainability: "Maintainability",
+  costOptimization: "Cost",
 };
 
-const radarChartConfig = Object.fromEntries(
-  Object.entries(CATEGORY_META).map(([key, { label, color }]) => [
-    key,
-    { label, color },
-  ]),
-) satisfies ChartConfig;
-
-const barChartConfig = {
-  score: { label: "Score" },
-  ...radarChartConfig,
+const chartConfig = {
+  score: { label: "Score", color: "var(--primary)" },
 } satisfies ChartConfig;
 
-// ── Helpers ──
-
-function getScoreGrade(score: number) {
-  if (score >= 80) return { label: "Excellent", variant: "default" as const };
-  if (score >= 60) return { label: "Good", variant: "secondary" as const };
-  if (score >= 40) return { label: "Needs Work", variant: "outline" as const };
-  return { label: "Critical", variant: "destructive" as const };
+function getScoreTier(score: number) {
+  if (score >= 80) return { label: "Strong", dotClass: "bg-emerald-500" };
+  if (score >= 60) return { label: "Solid", dotClass: "bg-primary" };
+  if (score >= 40) return { label: "Needs work", dotClass: "bg-amber-500" };
+  return { label: "Critical", dotClass: "bg-rose-500" };
 }
-
-// ── Component ──
 
 export function EvaluationResultsSheet({
   open,
@@ -96,291 +74,257 @@ export function EvaluationResultsSheet({
     ? Object.entries(evaluation.categoryScores)
         .filter(([_, value]) => value !== undefined)
         .map(([key, value]) => ({
-          category: CATEGORY_META[key as keyof CategoryScores]?.label ?? key,
+          category: CATEGORY_LABELS[key as keyof CategoryScores] ?? key,
           score: value ?? 0,
         }))
     : [];
 
-  const barData = evaluation?.categoryScores
-    ? Object.entries(evaluation.categoryScores)
-        .filter(([_, value]) => value !== undefined)
-        .map(([key, value]) => ({
-          category: CATEGORY_META[key as keyof CategoryScores]?.label ?? key,
-          score: value ?? 0,
-          fill: CATEGORY_META[key as keyof CategoryScores]?.color,
-        }))
-        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
-    : [];
+  const barData = [...radarData].sort((a, b) => b.score - a.score);
 
-  const grade =
+  const tier =
     evaluation?.overallScore !== undefined
-      ? getScoreGrade(evaluation.overallScore)
+      ? getScoreTier(evaluation.overallScore)
       : null;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-2xl md:max-w-4xl flex flex-col gap-0 p-0 h-full">
-        <SheetHeader className="shrink-0 p-6 pb-4 border-b">
-          <div className="flex items-center gap-3">
-            <SheetTitle className="text-xl font-bold">
-              Architecture Review
+      <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:max-w-2xl md:max-w-3xl">
+        <SheetHeader className="shrink-0 border-b border-border/70 px-6 py-5">
+          <div className="flex flex-wrap items-center gap-3 pe-8">
+            <SheetTitle className="text-[19px] font-semibold tracking-[-0.02em] text-foreground">
+              Architecture review
             </SheetTitle>
-            {evaluation?.overallScore !== undefined && grade ? (
-              <Badge variant={grade.variant} className="text-sm px-2.5 py-0.5">
-                {evaluation.overallScore}/100
-              </Badge>
+            {evaluation?.overallScore !== undefined && tier ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-[12px] font-medium text-foreground tabular-nums">
+                <span className={cn("size-1.5 rounded-full", tier.dotClass)} />
+                {evaluation.overallScore} / 100 · {tier.label}
+              </span>
             ) : isStreaming || isLoading ? (
-              <Badge
-                variant="outline"
-                className="text-sm px-2.5 py-0.5 animate-pulse bg-primary/10 text-primary border-primary/20"
-              >
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                Analyzing Architecture...
-              </Badge>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground">
+                <Loader2 className="size-3 animate-spin text-primary" />
+                Reviewing...
+              </span>
             ) : null}
           </div>
-          <SheetDescription>
-            AI-powered evaluation of your system design
+          <SheetDescription className="text-[13px] text-muted-foreground">
+            Evaluation across scalability, reliability, availability, security,
+            and cost.
           </SheetDescription>
         </SheetHeader>
 
         {isLoading && !evaluation ? (
-          <div className="flex-1 flex flex-col items-center justify-center p-12 gap-4">
-            <Loader2 className="h-10 w-10 animate-spin text-primary" />
-            <p className="text-sm text-muted-foreground font-medium">
-              Connecting to AI Architect...
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-12 text-center">
+            <Loader2 className="size-5 animate-spin text-primary" />
+            <p className="text-[13.5px] text-muted-foreground">
+              Evaluating your architecture...
             </p>
           </div>
         ) : evaluation ? (
-          <ScrollArea className="flex-1 overflow-y-auto">
-            <div className="p-6 space-y-8">
-              {/* ── Summary Card ── */}
-              <Card className="bg-muted/30 border-border/60">
-                <CardContent className="pt-5 pb-5">
-                  {evaluation.summary ? (
-                    <p className="text-sm leading-relaxed text-foreground/90">
-                      {evaluation.summary}
-                    </p>
+          <div className="cmdk-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className="space-y-7 p-6">
+              {/* Summary */}
+              <section className="rounded-[14px] bg-muted/50 px-5 py-4">
+                {evaluation.summary ? (
+                  <p className="max-w-[74ch] text-[14px] leading-relaxed text-foreground">
+                    {evaluation.summary}
+                  </p>
+                ) : (
+                  <div className="space-y-2 motion-safe:animate-pulse">
+                    <div className="h-3.5 w-3/4 rounded bg-muted-foreground/20" />
+                    <div className="h-3.5 w-1/2 rounded bg-muted-foreground/20" />
+                  </div>
+                )}
+              </section>
+
+              {/* Charts */}
+              <div className="grid gap-5 md:grid-cols-2">
+                <section className="rounded-[14px] border border-border/80 bg-card p-4">
+                  <h3 className="mb-2 text-[13.5px] font-semibold text-foreground">
+                    Category balance
+                  </h3>
+                  {radarData.length === 7 ||
+                  (!isStreaming && radarData.length > 0) ? (
+                    <ChartContainer
+                      config={chartConfig}
+                      className="mx-auto aspect-square h-[260px] max-w-full"
+                    >
+                      <RadarChart
+                        data={radarData}
+                        margin={{ top: 16, right: 26, bottom: 16, left: 26 }}
+                      >
+                        <ChartTooltip
+                          cursor={false}
+                          content={<ChartTooltipContent />}
+                        />
+                        <PolarGrid className="stroke-border" />
+                        <PolarAngleAxis
+                          dataKey="category"
+                          tick={{
+                            fontSize: 11,
+                            fill: "var(--muted-foreground)",
+                          }}
+                        />
+                        <PolarRadiusAxis
+                          domain={[0, 100]}
+                          tick={false}
+                          axisLine={false}
+                        />
+                        <Radar
+                          name="Score"
+                          dataKey="score"
+                          fill="var(--primary)"
+                          fillOpacity={0.18}
+                          stroke="var(--primary)"
+                          strokeWidth={2}
+                        />
+                      </RadarChart>
+                    </ChartContainer>
                   ) : (
-                    <div className="space-y-2 animate-pulse">
-                      <div className="h-4 bg-muted-foreground/20 rounded w-3/4" />
-                      <div className="h-4 bg-muted-foreground/20 rounded w-1/2" />
+                    <div className="flex h-[260px] flex-col items-center justify-center gap-2 text-[12.5px] text-muted-foreground">
+                      <Loader2 className="size-4 animate-spin text-primary" />
+                      <span>Scoring categories ({radarData.length}/7)...</span>
                     </div>
                   )}
-                </CardContent>
-              </Card>
+                </section>
 
-              {/* ── Charts Grid ── */}
-              <div className="grid gap-6 md:grid-cols-2">
-                {/* Radar Chart */}
-                <Card>
-                  <CardHeader className="pb-2 pt-4 px-4">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">
-                      Category Breakdown
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="px-2 pb-4">
-                    {radarData.length === 7 ? (
-                      <ChartContainer
-                        config={radarChartConfig}
-                        className="mx-auto aspect-square h-[280px]"
+                <section className="rounded-[14px] border border-border/80 bg-card p-4">
+                  <h3 className="mb-2 text-[13.5px] font-semibold text-foreground">
+                    Score ranking
+                  </h3>
+                  {barData.length > 0 ? (
+                    <ChartContainer
+                      config={chartConfig}
+                      className="aspect-auto h-[260px] w-full"
+                    >
+                      <BarChart
+                        data={barData}
+                        layout="vertical"
+                        margin={{ left: 0, right: 12 }}
                       >
-                        <RadarChart
-                          data={radarData}
-                          margin={{ top: 20, right: 30, bottom: 20, left: 30 }}
-                        >
-                          <ChartTooltip
-                            cursor={false}
-                            content={<ChartTooltipContent />}
-                          />
-                          <PolarGrid stroke="rgba(150, 150, 150, 0.5)" />
-                          <PolarAngleAxis
-                            dataKey="category"
-                            tick={{
-                              fontSize: 12,
-                              fill: "rgba(200, 200, 200, 0.9)",
-                              fontWeight: 500,
-                            }}
-                          />
-                          <Radar
-                            name="Score"
-                            dataKey="score"
-                            fill="rgba(255, 255, 255, 0.4)"
-                            stroke="rgba(255, 255, 255, 0.8)"
-                            strokeWidth={2}
-                          />
-                        </RadarChart>
-                      </ChartContainer>
-                    ) : (
-                      <div className="h-[280px] flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground animate-pulse">
-                        <Loader2 className="h-5 w-5 animate-spin text-primary/60" />
-                        <span>
-                          Calculating category breakdown ({radarData.length}/7
-                          metrics)...
-                        </span>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-
-                {/* Horizontal Bar Chart */}
-                <Card>
-                  <CardHeader className="pb-2 pt-4 px-4">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">
-                      Score Distribution
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="px-2 pb-4">
-                    {barData.length > 0 ? (
-                      <ChartContainer
-                        config={barChartConfig}
-                        className="h-[280px]"
-                      >
-                        <BarChart
-                          data={barData}
-                          layout="vertical"
-                          margin={{ left: 0, right: 12 }}
-                        >
-                          <CartesianGrid
-                            horizontal={false}
-                            strokeDasharray="3 3"
-                            stroke="rgba(150, 150, 150, 0.3)"
-                          />
-                          <YAxis
-                            dataKey="category"
-                            type="category"
-                            tickLine={false}
-                            axisLine={false}
-                            width={110}
-                            tick={{
-                              fontSize: 12,
-                              fill: "rgba(200, 200, 200, 0.9)",
-                            }}
-                          />
-                          <XAxis
-                            type="number"
-                            domain={[0, 100]}
-                            tickLine={false}
-                            axisLine={false}
-                            tick={{
-                              fontSize: 11,
-                              fill: "rgba(150, 150, 150, 0.8)",
-                            }}
-                          />
-                          <ChartTooltip
-                            cursor={{ fill: "rgba(150, 150, 150, 0.1)" }}
-                            content={<ChartTooltipContent hideLabel />}
-                          />
-                          <Bar
-                            dataKey="score"
-                            radius={[0, 4, 4, 0]}
-                            maxBarSize={16}
-                          />
-                        </BarChart>
-                      </ChartContainer>
-                    ) : (
-                      <div className="h-[280px] flex items-center justify-center text-xs text-muted-foreground animate-pulse">
-                        Evaluating trade-offs...
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
+                        <CartesianGrid
+                          horizontal={false}
+                          strokeDasharray="3 3"
+                          className="stroke-border/70"
+                        />
+                        <YAxis
+                          dataKey="category"
+                          type="category"
+                          tickLine={false}
+                          axisLine={false}
+                          width={102}
+                          tick={{
+                            fontSize: 12,
+                            fill: "var(--muted-foreground)",
+                          }}
+                        />
+                        <XAxis
+                          type="number"
+                          domain={[0, 100]}
+                          tickLine={false}
+                          axisLine={false}
+                          tick={{
+                            fontSize: 11,
+                            fill: "var(--muted-foreground)",
+                          }}
+                        />
+                        <ChartTooltip
+                          cursor={{ fill: "var(--muted)", opacity: 0.4 }}
+                          content={<ChartTooltipContent hideLabel />}
+                        />
+                        <Bar
+                          dataKey="score"
+                          fill="var(--primary)"
+                          radius={[0, 4, 4, 0]}
+                          maxBarSize={14}
+                        />
+                      </BarChart>
+                    </ChartContainer>
+                  ) : (
+                    <div className="flex h-[260px] items-center justify-center text-[12.5px] text-muted-foreground">
+                      Evaluating trade-offs...
+                    </div>
+                  )}
+                </section>
               </div>
 
-              <Separator />
+              <div className="border-t border-border/70" />
 
-              {/* ── Feedback Sections ── */}
-              <FeedbackSection
-                icon={CheckCircle2}
-                iconColor="text-emerald-500"
-                title="Key Strengths"
+              <FeedbackList
+                title="Strengths"
                 items={evaluation.strengths}
-                itemClass="bg-emerald-500/10 border-emerald-500/20 dark:bg-emerald-500/5"
+                dotClass="bg-emerald-500"
                 isStreaming={isStreaming}
               />
 
-              <FeedbackSection
-                icon={XCircle}
-                iconColor="text-red-500"
-                title="Identified Bottlenecks"
+              <FeedbackList
+                title="Bottlenecks"
                 items={evaluation.bottlenecks}
-                itemClass="bg-red-500/10 border-red-500/20 dark:bg-red-500/5"
+                dotClass="bg-rose-500"
                 isStreaming={isStreaming}
               />
 
-              <FeedbackSection
-                icon={Lightbulb}
-                iconColor="text-amber-500"
-                title="Improvement Suggestions"
+              <FeedbackList
+                title="Suggestions"
                 items={evaluation.suggestions}
-                itemClass="bg-amber-500/10 border-amber-500/20 dark:bg-amber-500/5"
+                dotClass="bg-primary"
                 isStreaming={isStreaming}
               />
             </div>
-          </ScrollArea>
+          </div>
         ) : null}
       </SheetContent>
     </Sheet>
   );
 }
 
-// ── Reusable Feedback List ──
-
-function FeedbackSection({
-  icon: Icon,
-  iconColor,
+function FeedbackList({
   title,
   items,
-  itemClass,
+  dotClass,
   isStreaming,
 }: {
-  icon: React.ComponentType<{ className?: string }>;
-  iconColor: string;
   title: string;
   items?: (string | undefined)[];
-  itemClass: string;
+  dotClass: string;
   isStreaming?: boolean;
 }) {
-  const filteredItems = (items ?? []).filter((item): item is string =>
+  const filtered = (items ?? []).filter((item): item is string =>
     Boolean(item?.trim()),
   );
 
-  if (filteredItems.length === 0) {
+  if (filtered.length === 0) {
     if (!isStreaming) return null;
-
     return (
-      <div className="space-y-3">
-        <h3 className="text-sm font-semibold flex items-center gap-2">
-          <Icon className={cn("h-4 w-4", iconColor)} />
-          {title}
-        </h3>
-        <div className="text-xs text-muted-foreground animate-pulse p-3 border rounded-lg border-dashed">
+      <section className="space-y-2">
+        <h3 className="text-[14px] font-semibold text-foreground">{title}</h3>
+        <p className="text-[13px] text-muted-foreground">
           Analyzing {title.toLowerCase()}...
-        </div>
-      </div>
+        </p>
+      </section>
     );
   }
 
   return (
-    <div className="space-y-3">
-      <h3 className="text-sm font-semibold flex items-center gap-2">
-        <Icon className={cn("h-4 w-4", iconColor)} />
-        {title}
-      </h3>
-      <ul className="space-y-2">
-        {filteredItems.map((item, idx) => (
-          <li
-            key={`${title}-${idx}-${item.slice(0, 15)}`}
-            className={cn(
-              "text-sm rounded-lg border p-3 flex items-start gap-2.5 transition-colors",
-              itemClass,
-            )}
-          >
-            <Icon className={cn("h-4 w-4 mt-0.5 shrink-0", iconColor)} />
-            <span className="text-foreground/90 leading-relaxed">{item}</span>
+    <section className="space-y-2.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-[14px] font-semibold text-foreground">{title}</h3>
+        <span className="text-[12px] text-muted-foreground tabular-nums">
+          {filtered.length}
+        </span>
+      </div>
+      <ul className="divide-y divide-border/60 rounded-[12px] border border-border/80 bg-card px-4">
+        {filtered.map((item) => (
+          <li key={`${title}-${item}`} className="flex items-start gap-3 py-3">
+            <span
+              aria-hidden="true"
+              className={cn("mt-2 size-1.5 shrink-0 rounded-full", dotClass)}
+            />
+            <span className="text-[13.5px] leading-relaxed text-foreground">
+              {item}
+            </span>
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }

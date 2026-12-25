@@ -1,107 +1,95 @@
 "use client";
 
-import {
-  ArrowUpRight,
-  Building2,
-  ChevronRight,
-  Code2,
-  Target,
-  Users,
-} from "lucide-react";
+import { ArrowUpRight, Briefcase, Code2, Network, Users } from "lucide-react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 
 interface QuickAction {
   title: string;
   description: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   href: string;
-  gradient: string;
-  bgGradient: string;
 }
 
-const defaultActions: QuickAction[] = [
+const DEFAULT_ACTIONS: QuickAction[] = [
   {
-    title: "Custom Interview",
-    description: "Tailored to a company & JD",
-    icon: Building2,
+    title: "Custom interview",
+    description: "Company & job description",
+    icon: Briefcase,
     href: "/dashboard/interview/create",
-    gradient: "from-rose-500 to-pink-500",
-    bgGradient: "from-rose-500/10 to-pink-500/10",
   },
   {
     title: "Behavioral",
-    description: "STAR method practice",
+    description: "STAR method & leadership",
     icon: Users,
     href: "/dashboard/interview/create?type=behavioral",
-    gradient: "from-orange-500 to-amber-500",
-    bgGradient: "from-orange-500/10 to-amber-500/10",
   },
   {
     title: "Technical",
-    description: "Coding & DSA",
+    description: "Coding & problem solving",
     icon: Code2,
     href: "/dashboard/interview/create?type=coding",
-    gradient: "from-blue-500 to-cyan-500",
-    bgGradient: "from-blue-500/10 to-cyan-500/10",
   },
   {
-    title: "System Design",
-    description: "Architecture deep-dive",
-    icon: Target,
-    href: "/dashboard/interview/create?type=system",
-    gradient: "from-violet-500 to-purple-500",
-    bgGradient: "from-violet-500/10 to-purple-500/10",
+    title: "System design",
+    description: "Architecture & load checks",
+    icon: Network,
+    href: "/dashboard/practice/design",
   },
 ];
 
-interface QuickStartProps {
+export function QuickStart({
+  actions = DEFAULT_ACTIONS,
+}: {
   actions?: QuickAction[];
-}
-
-export function QuickStart({ actions = defaultActions }: QuickStartProps) {
+}) {
   return (
-    <div className="space-y-4">
+    <section aria-labelledby="quick-start-heading" className="space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Quick Start</h2>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-muted-foreground gap-1"
-          asChild
+        <h2
+          id="quick-start-heading"
+          className="text-[14px] font-medium text-foreground"
         >
-          <Link href="/dashboard/interview/create">
-            View all <ChevronRight className="h-4 w-4" />
-          </Link>
-        </Button>
+          Start a session
+        </h2>
+        <Link
+          href="/dashboard/interview/create"
+          className="text-[12.5px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          All formats
+        </Link>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {actions.map((action) => (
-          <Link key={action.title} href={action.href}>
-            <Card
-              className={`relative overflow-hidden border-border/50 hover:border-border hover:shadow-lg transition-all duration-300 cursor-pointer group bg-linear-to-br ${action.bgGradient}`}
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {actions.map((action) => {
+          const Icon = action.icon;
+          return (
+            <Link
+              key={action.title}
+              href={action.href}
+              className="group relative flex flex-col rounded-[14px] bg-secondary p-3 transition-colors duration-150 hover:bg-muted sm:p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:bg-card dark:hover:bg-secondary"
             >
-              <CardContent className="p-5">
-                <div className="flex items-start justify-between">
-                  <div
-                    className={`h-12 w-12 rounded-2xl bg-linear-to-br ${action.gradient} flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-300`}
-                  >
-                    <action.icon className="h-6 w-6 text-white" />
-                  </div>
-                  <ArrowUpRight className="h-5 w-5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-                </div>
-                <div className="mt-4">
-                  <h3 className="font-semibold text-lg">{action.title}</h3>
-                  <p className="text-sm text-muted-foreground">
-                    {action.description}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
-        ))}
+              <div className="flex items-start justify-between gap-2">
+                <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-white text-foreground/80 transition-colors group-hover:text-primary dark:bg-[#222222] dark:text-neutral-200 dark:group-hover:text-[#60a5fa]">
+                  <Icon className="size-4" strokeWidth={1.65} />
+                </span>
+                <ArrowUpRight
+                  className="size-4 shrink-0 text-muted-foreground/70 transition-[color,translate] duration-150 group-hover:text-foreground motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5"
+                  strokeWidth={1.65}
+                />
+              </div>
+
+              <div className="mt-3 space-y-0.5 sm:mt-5">
+                <p className="text-[14px] font-medium tracking-[-0.01em] text-foreground">
+                  {action.title}
+                </p>
+                <p className="text-[12.5px] text-muted-foreground">
+                  {action.description}
+                </p>
+              </div>
+            </Link>
+          );
+        })}
       </div>
-    </div>
+    </section>
   );
 }

@@ -1,0 +1,147 @@
+/* ScorecardSection — Interactive audio timeline & STAR rubric inspector */
+
+.sc-section {
+  --sc-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --sc-travel: cubic-bezier(0.45, 0, 0.1, 1);
+}
+
+/* Waveform bars */
+.sc-bar {
+  transform-origin: center;
+  transition:
+    background-color 180ms var(--sc-ease-out),
+    transform 220ms var(--sc-ease-out),
+    opacity 180ms var(--sc-ease-out);
+}
+
+@media (hover: hover) {
+  .sc-seg-btn:hover .sc-bar[data-state="idle"] {
+    background-color: rgb(0 0 0 / 0.24);
+  }
+
+  .dark .sc-seg-btn:hover .sc-bar[data-state="idle"] {
+    background-color: rgb(255 255 255 / 0.28);
+  }
+}
+
+.sc-bar[data-state="past"] {
+  background-color: rgb(21 93 252 / 0.32);
+}
+
+.dark .sc-bar[data-state="past"] {
+  background-color: rgb(59 130 246 / 0.38);
+}
+
+.sc-bar[data-state="active"] {
+  background-color: #155dfc;
+}
+
+.dark .sc-bar[data-state="active"] {
+  background-color: #3b82f6;
+}
+
+.sc-bar[data-playing="true"] {
+  animation: sc-wave-breathe 920ms ease-in-out infinite alternate;
+}
+
+@keyframes sc-wave-breathe {
+  from {
+    transform: scaleY(0.76);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* Segment selection button */
+.sc-seg-btn {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 160ms var(--sc-ease-out),
+    border-color 160ms var(--sc-ease-out),
+    color 160ms var(--sc-ease-out);
+}
+
+/* Panel content reveal when switching moments */
+.sc-panel-enter {
+  animation: sc-reveal 240ms var(--sc-ease-out) both;
+}
+
+@keyframes sc-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+    filter: blur(1.5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+/* Playback progress hairline along bottom edge of active segment */
+.sc-progress-fill {
+  transform-origin: left center;
+  animation: sc-seg-progress 4200ms linear forwards;
+}
+
+[dir="rtl"] .sc-progress-fill {
+  transform-origin: right center;
+}
+
+@keyframes sc-seg-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* STAR overview bar transition */
+.sc-star-track {
+  transition:
+    transform 360ms var(--sc-ease-out),
+    background-color 200ms var(--sc-ease-out);
+  transform-origin: left center;
+}
+
+[dir="rtl"] .sc-star-track {
+  transform-origin: right center;
+}
+
+/* Scope neutral tokens for kit Check & Count */
+.sc-kit-scope {
+  --ss-accent: #155dfc;
+  --ss-success: #059669;
+  --ss-success-soft: rgb(16 185 129 / 0.14);
+  --ss-line: rgb(0 0 0 / 0.1);
+}
+
+.dark .sc-kit-scope {
+  --ss-accent: #3b82f6;
+  --ss-success: #34d399;
+  --ss-success-soft: rgb(52 211 153 / 0.18);
+  --ss-line: rgb(255 255 255 / 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-bar[data-playing="true"],
+  .sc-progress-fill {
+    animation: none;
+  }
+
+  .sc-panel-enter {
+    animation: sc-fade-only 150ms ease-out both;
+  }
+
+  @keyframes sc-fade-only {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}

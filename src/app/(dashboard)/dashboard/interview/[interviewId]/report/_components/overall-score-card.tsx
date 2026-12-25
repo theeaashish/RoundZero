@@ -1,95 +1,107 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
-interface OverallScoreCardProps {
+interface CategoryScoreItem {
+  category: string;
   score: number;
 }
 
-export function OverallScoreCard({ score }: OverallScoreCardProps) {
-  // Determine color based on score
-  const getColor = (s: number) => {
-    if (s >= 80) return "text-emerald-500";
-    if (s >= 60) return "text-yellow-500";
-    return "text-red-500";
-  };
+interface OverallScoreCardProps {
+  score: number;
+  categories: CategoryScoreItem[];
+}
 
-  const getLabel = (s: number) => {
-    if (s >= 80) return "Excellent";
-    if (s >= 60) return "Good";
-    if (s >= 40) return "Average";
-    return "Needs Improvement";
+function getScoreTier(score: number) {
+  if (score >= 80) {
+    return {
+      label: "Strong",
+      dotClass: "bg-emerald-500",
+    };
+  }
+  if (score >= 60) {
+    return {
+      label: "Solid",
+      dotClass: "bg-primary",
+    };
+  }
+  if (score >= 40) {
+    return {
+      label: "Developing",
+      dotClass: "bg-amber-500",
+    };
+  }
+  return {
+    label: "Needs work",
+    dotClass: "bg-rose-500",
   };
+}
 
-  const getRingColor = (s: number) => {
-    if (s >= 80) return "stroke-emerald-500";
-    if (s >= 60) return "stroke-yellow-500";
-    return "stroke-red-500";
-  };
-
-  const radius = 50;
-  const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (score / 100) * circumference;
+export function OverallScoreCard({ score, categories }: OverallScoreCardProps) {
+  const prefersReducedMotion = useReducedMotion();
+  const clamped = Math.max(0, Math.min(100, Math.round(score)));
+  const tier = getScoreTier(clamped);
 
   return (
-    <div className="flex flex-col items-center justify-center p-6 bg-card rounded-xl border border-border/50 h-full relative overflow-hidden group">
-      <div className="absolute inset-0 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-
-      <div className="relative z-10 flex flex-col items-center">
-        <div className="relative h-40 w-40 flex items-center justify-center mb-4">
-          <svg className="transform -rotate-90 w-full h-full">
-            <circle
-              cx="80"
-              cy="80"
-              r={radius}
-              stroke="currentColor"
-              strokeWidth="12"
-              fill="transparent"
-              className="text-muted/20"
+    <section className="flex h-full flex-col justify-between rounded-[16px] border border-border/80 bg-card p-6">
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">
+            Overall score
+          </h2>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-[12px] font-medium text-foreground">
+            <span
+              className={cn("size-1.5 shrink-0 rounded-full", tier.dotClass)}
             />
-            <motion.circle
-              initial={{ strokeDashoffset: circumference }}
-              animate={{ strokeDashoffset }}
-              transition={{ duration: 1.5, ease: "easeOut" }}
-              cx="80"
-              cy="80"
-              r={radius}
-              stroke="currentColor"
-              strokeWidth="12"
-              fill="transparent"
-              className={cn("drop-shadow-md", getRingColor(score))}
-              strokeDasharray={circumference}
-              strokeLinecap="round"
-            />
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <motion.span
-              initial={{ opacity: 0, scale: 0.5 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.5, duration: 0.5 }}
-              className="text-4xl font-bold tracking-tighter"
-            >
-              {Math.round(score)}
-            </motion.span>
-            <span className="text-xs text-muted-foreground uppercase tracking-widest mt-1">
-              Overall
-            </span>
-          </div>
+            {tier.label}
+          </span>
         </div>
 
-        <h3
-          className={cn(
-            "text-2xl font-bold tracking-tight mb-1",
-            getColor(score),
-          )}
-        >
-          {getLabel(score)}
-        </h3>
-        <p className="text-sm text-muted-foreground text-center max-w-[200px]">
-          Based on your technical accuracy and communication skills.
-        </p>
+        <div className="flex items-baseline gap-1.5 tabular-nums">
+          <span className="text-[48px] leading-none font-semibold tracking-[-0.04em] text-foreground">
+            {clamped}
+          </span>
+          <span className="text-[16px] font-medium text-muted-foreground">
+            / 100
+          </span>
+        </div>
+
+        <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+          <motion.div
+            initial={prefersReducedMotion ? false : { scaleX: 0 }}
+            animate={{ scaleX: clamped / 100 }}
+            transition={{
+              duration: prefersReducedMotion ? 0 : 0.6,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            style={{ transformOrigin: "left center" }}
+            className="h-full w-full rounded-full bg-primary"
+          />
+        </div>
       </div>
-    </div>
+
+      <dl className="mt-6 space-y-3 border-t border-border/70 pt-5">
+        {categories.map((item) => {
+          const itemScore = Math.max(0, Math.min(100, Math.round(item.score)));
+          return (
+            <div key={item.category} className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-[13px]">
+                <dt className="text-muted-foreground">{item.category}</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {itemScore}
+                </dd>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-foreground/75 transition-[width] duration-300 ease-out"
+                  style={{ width: `${itemScore}%` }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </dl>
+    </section>
   );
 }

@@ -12,6 +12,7 @@ export function useAnalytics(period: Period = "30d") {
   const queryOptions = useMemo(
     () =>
       orpc.analytics.getData.queryOptions({
+        meta: { suppressErrorToast: true },
         input: { period },
         staleTime: 1000 * 60 * 5, // 5 minutes cache
       }),

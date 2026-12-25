@@ -24,6 +24,23 @@ export function assertMicAvailable(): void {
   }
 }
 
+export function requestInterviewMicrophone(): Promise<MediaStream> {
+  assertMicAvailable();
+  return navigator.mediaDevices.getUserMedia({
+    audio: {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    },
+  });
+}
+
+export function stopStreamTracks(stream: MediaStream): void {
+  for (const track of stream.getTracks()) {
+    track.stop();
+  }
+}
+
 export const sleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 

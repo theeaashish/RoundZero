@@ -1,35 +1,33 @@
-import { AudioSamples } from "./_components/audio-samples";
-import { Comparison } from "./_components/comparison";
-import { FAQ } from "./_components/faq";
+import { ClosingCta } from "./_components/closing-cta";
+import { FaqSection } from "./_components/faq-section";
 import { FeaturesBento } from "./_components/features-bento";
 import { Footer } from "./_components/footer";
 import { Hero } from "./_components/hero";
-import { HowItWorks } from "./_components/how-it-works";
+import { ModeCardsSection } from "./_components/mode-cards-section";
 import { Navbar } from "./_components/navbar";
+import { PipelineSection } from "./_components/pipeline-section";
 import { Pricing } from "./_components/pricing";
-import { SampleReport } from "./_components/sample-report";
-import { TrustBar } from "./_components/trust-bar";
+import { ScorecardSection } from "./_components/scorecard-section";
 
 export const metadata = {
-  title: "RoundZero - Master Your Interview Skills",
+  title: "RoundZero — Practice interviews like the real loop",
   description:
-    "Practice interviews with AI-powered feedback. Improve your responses, get real-time analysis, and ace your next interview.",
+    "Full-duplex voice mock interviews with live barge-in, resume-grounded follow-ups, STAR scorecards, and an interactive system design arena.",
 };
 
 export default function Home() {
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-background font-sans text-foreground">
-      <Navbar />
-      <main className="relative z-1">
+    <div className="relative flex min-h-screen flex-col overflow-x-clip bg-white font-sans text-neutral-900 dark:bg-[#0a0a0a] dark:text-neutral-50">
+      <Navbar overlay />
+      <main className="flex-1">
         <Hero />
-        <TrustBar />
+        <ModeCardsSection />
+        <ScorecardSection />
         <FeaturesBento />
-        <HowItWorks />
-        <SampleReport />
-        <Comparison />
-        <AudioSamples />
+        <PipelineSection />
         <Pricing />
-        <FAQ />
+        <FaqSection />
+        <ClosingCta />
       </main>
       <Footer />
     </div>

@@ -35,18 +35,22 @@ export function ModeToggle({ className, ...props }: ModeToggleProps) {
       aria-label="Toggle theme"
       className={cn(
         "relative size-8 rounded-full text-muted-foreground hover:text-foreground",
-        "transition-transform duration-200 active:scale-90",
+        "button-press-motion",
         className,
       )}
       {...props}
     >
       {/* Sun Icon (Visible in Light Mode) */}
-      <Sun className="size-4 rotate-0 scale-100 transition-all duration-300 ease-in-out dark:-rotate-90 dark:scale-0" />
+      <Sun
+        aria-hidden="true"
+        className="size-4 opacity-100 transition-opacity duration-150 ease-out dark:opacity-0"
+      />
 
       {/* Moon Icon (Visible in Dark Mode) */}
-      <Moon className="absolute size-4 rotate-90 scale-0 transition-all duration-300 ease-in-out dark:rotate-0 dark:scale-100" />
-
-      <span className="sr-only">Toggle theme</span>
+      <Moon
+        aria-hidden="true"
+        className="absolute size-4 opacity-0 transition-opacity duration-150 ease-out dark:opacity-100"
+      />
     </Button>
   );
 }

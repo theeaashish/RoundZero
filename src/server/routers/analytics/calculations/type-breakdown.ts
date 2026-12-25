@@ -14,12 +14,8 @@ export function calculateTypeBreakdown(interviews: InterviewWithReport[]) {
   }
 
   return [
-    {
-      name: "Technical",
-      value: counts.TECHNICAL,
-      color: "var(--color-primary)",
-    },
-    { name: "Behavioral", value: counts.BEHAVIORAL, color: "#22c55e" },
-    { name: "System Design", value: counts.SYSTEM_DESIGN, color: "#f97316" },
+    { name: "Technical", value: counts.TECHNICAL, color: "#155dfc" },
+    { name: "System design", value: counts.SYSTEM_DESIGN, color: "#10b981" },
+    { name: "Behavioral", value: counts.BEHAVIORAL, color: "#f59e0b" },
   ].filter((item) => item.value > 0);
 }

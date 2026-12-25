@@ -1,59 +1,62 @@
 import { toast } from "sonner";
 
+export type ShareType = "system-design";
+
 export interface ShareConfig {
   title: string;
   slug: string;
-  type: string;
+  type: ShareType;
+}
+
+export function getSharePath(config: ShareConfig): string {
+  const encodedSlug = encodeURIComponent(config.slug);
+  switch (config.type) {
+    case "system-design":
+      return `/dashboard/practice/design/${encodedSlug}`;
+  }
+}
+
+export function getShareUrl(config: ShareConfig): string {
+  if (typeof window === "undefined") return "";
+  return `${window.location.origin}${getSharePath(config)}`;
 }
 
 // Generates a shareable URL and attempts to share it using the Web Share API.
 // Falls back to clipboard copy if the API is unavailable or fails.
 export async function share(config: ShareConfig) {
-  // Ensure we are on the client side
   if (typeof window === "undefined") return;
 
-  // Build the URL based on type. Future types can be added here.
-  let sharePath = "";
-  if (config.type === "system-design") {
-    sharePath = `/system-design/${config.slug}`;
-  } else {
-    // Generic fallback for other types
-    sharePath = `/${config.type}/${config.slug}`;
-  }
-
-  const url = `${window.location.origin}${sharePath}`;
+  const url = getShareUrl(config);
+  const label = config.type.replaceAll("-", " ");
 
   const shareData: ShareData = {
     title: config.title,
-    text: `Check out this ${config.type.replace("-", " ")}: ${config.title}`,
+    text: `Check out this ${label}: ${config.title}`,
     url,
   };
 
   try {
     if (
-      navigator.share &&
-      navigator.canShare &&
+      typeof navigator.share === "function" &&
+      typeof navigator.canShare === "function" &&
       navigator.canShare(shareData)
     ) {
       await navigator.share(shareData);
-      toast.success("Shared successfully!");
+      toast.success("Shared successfully.");
     } else {
-      // Fallback to clipboard
       await navigator.clipboard.writeText(url);
-      toast.success("Link copied to clipboard!");
+      toast.success("Link copied.");
     }
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
-      // User cancelled the share operation
       return;
     }
 
-    // If Web Share API fails for some other reason, fallback to clipboard
     try {
       await navigator.clipboard.writeText(url);
-      toast.success("Link copied to clipboard!");
+      toast.success("Link copied.");
     } catch (clipboardError) {
-      toast.error("Failed to share or copy link.");
+      toast.error("Could not share or copy link.");
       console.error("Share and clipboard fallback failed:", clipboardError);
     }
   }

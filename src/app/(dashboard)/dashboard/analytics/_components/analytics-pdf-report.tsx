@@ -23,7 +23,7 @@ const styles = StyleSheet.create({
   brandName: {
     fontSize: 24,
     fontWeight: 700,
-    color: "#6D28D9",
+    color: "#155dfc",
     marginBottom: 4,
   },
   brandSubtitle: {
@@ -46,12 +46,11 @@ const styles = StyleSheet.create({
     marginBottom: 25,
   },
   sectionTitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: 700,
     marginBottom: 10,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-    color: "#475569",
+    letterSpacing: 0.2,
+    color: "#334155",
   },
   grid: {
     flexDirection: "row",
@@ -71,7 +70,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: "#64748B",
     marginBottom: 5,
-    textTransform: "uppercase",
   },
   statValue: {
     fontSize: 24,
@@ -112,7 +110,7 @@ const styles = StyleSheet.create({
   },
   bulletStrength: { backgroundColor: "#10B981" },
   bulletWeakness: { backgroundColor: "#F97316" },
-  bulletSuggestion: { backgroundColor: "#6D28D9" },
+  bulletSuggestion: { backgroundColor: "#155dfc" },
   listText: {
     flex: 1,
     fontSize: 10,
@@ -139,11 +137,11 @@ const styles = StyleSheet.create({
   },
   progressBarFill: {
     height: "100%",
-    backgroundColor: "#6D28D9",
+    backgroundColor: "#155dfc",
     borderRadius: 3,
   },
   skillValue: {
-    width: 30,
+    width: 44,
     fontSize: 10,
     fontWeight: 700,
     textAlign: "right",
@@ -218,7 +216,7 @@ export function AnalyticsReportPDF({
               <Text style={styles.statLabel}>Average Score</Text>
               <Text style={styles.statValue}>
                 {data.overview.avgScore !== null
-                  ? data.overview.avgScore
+                  ? `${data.overview.avgScore} / 100`
                   : "N/A"}
               </Text>
               <Text
@@ -280,20 +278,20 @@ export function AnalyticsReportPDF({
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Skill Progress</Text>
           <View style={styles.listCard}>
-            {data.skillRadar.map((skill) => (
-              <View key={skill.skill} style={styles.skillRow}>
-                <Text style={styles.skillLabel}>{skill.skill}</Text>
-                <View style={styles.progressBarBg}>
-                  <View
-                    style={[
-                      styles.progressBarFill,
-                      { width: `${skill.current}%` },
-                    ]}
-                  />
+            {data.skillRadar.map((skill) => {
+              const clamped = Math.max(0, Math.min(100, skill.current));
+              return (
+                <View key={skill.skill} style={styles.skillRow}>
+                  <Text style={styles.skillLabel}>{skill.skill}</Text>
+                  <View style={styles.progressBarBg}>
+                    <View
+                      style={[styles.progressBarFill, { width: `${clamped}%` }]}
+                    />
+                  </View>
+                  <Text style={styles.skillValue}>{clamped} / 100</Text>
                 </View>
-                <Text style={styles.skillValue}>{skill.current}%</Text>
-              </View>
-            ))}
+              );
+            })}
           </View>
         </View>
 
@@ -312,8 +310,8 @@ export function AnalyticsReportPDF({
               >
                 Key Strengths
               </Text>
-              {data.insights.strengths.map((item, i) => (
-                <View key={i} style={styles.listItem}>
+              {data.insights.strengths.map((item) => (
+                <View key={item} style={styles.listItem}>
                   <View style={[styles.bullet, styles.bulletStrength]} />
                   <Text style={styles.listText}>{item}</Text>
                 </View>
@@ -332,8 +330,8 @@ export function AnalyticsReportPDF({
               >
                 Areas for Improvement
               </Text>
-              {data.insights.weaknesses.map((item, i) => (
-                <View key={i} style={styles.listItem}>
+              {data.insights.weaknesses.map((item) => (
+                <View key={item} style={styles.listItem}>
                   <View style={[styles.bullet, styles.bulletWeakness]} />
                   <Text style={styles.listText}>{item}</Text>
                 </View>
@@ -347,14 +345,14 @@ export function AnalyticsReportPDF({
                 <Text
                   style={{
                     ...styles.statLabel,
-                    color: "#6D28D9",
+                    color: "#155dfc",
                     marginBottom: 8,
                   }}
                 >
                   Actionable Recommendations
                 </Text>
-                {data.insights.suggestions.map((item, i) => (
-                  <View key={i} style={styles.listItem}>
+                {data.insights.suggestions.map((item) => (
+                  <View key={item} style={styles.listItem}>
                     <View style={[styles.bullet, styles.bulletSuggestion]} />
                     <Text style={styles.listText}>{item}</Text>
                   </View>

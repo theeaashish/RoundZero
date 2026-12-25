@@ -2,7 +2,7 @@
 
 import { CreditCard, LayoutDashboard, LogOut, Settings } from "lucide-react";
 import Link from "next/link";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useSignOut } from "@/hooks/use-signout";
 import { authClient } from "@/lib/auth-client";
+import { DitherAvatar } from "./dither-avatar";
 
 export function UserMenu() {
   const { data: session } = authClient.useSession();
@@ -28,17 +29,23 @@ export function UserMenu() {
         <Button
           variant="ghost"
           size="icon"
+          aria-label="Open account menu"
           className="size-8 rounded-full ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Avatar className="size-8 border border-border/50">
-            <AvatarImage
-              src={session.user.image || undefined}
-              alt={session.user.name || "User"}
+          {session.user.image ? (
+            <Avatar className="size-8 border border-border/50">
+              <AvatarImage
+                src={session.user.image}
+                alt={session.user.name || "User"}
+              />
+            </Avatar>
+          ) : (
+            <DitherAvatar
+              seed={session.user.email || session.user.id || "roundzero"}
+              size={32}
+              className="border border-border/50"
             />
-            <AvatarFallback className="text-[11px] font-medium uppercase">
-              {session.user.name?.slice(0, 2) || "U"}
-            </AvatarFallback>
-          </Avatar>
+          )}
         </Button>
       </DropdownMenuTrigger>
 

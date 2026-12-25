@@ -11,8 +11,8 @@ import {
   Terminal,
 } from "lucide-react";
 import { useTheme } from "next-themes";
-import { memo, useCallback, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   Select,
   SelectContent,
@@ -128,23 +128,50 @@ export const CodeEditor = memo(function CodeEditor({
   const [copied, setCopied] = useState(false);
   const [output, setOutput] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitShortcutLabel, setSubmitShortcutLabel] = useState("Ctrl+↵");
+  const draftsByLanguageRef = useRef<Record<string, string>>({
+    javascript: DEFAULT_CODE.javascript,
+  });
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handleRunRef = useRef<() => Promise<void>>(async () => {});
+
+  useEffect(() => {
+    if (
+      typeof navigator !== "undefined" &&
+      /Mac|iPod|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)
+    ) {
+      setSubmitShortcutLabel("⌘↵");
+    }
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const monacoTheme = resolvedTheme === "light" ? "light" : "vs-dark";
 
   const handleLanguageChange = (newLang: string) => {
+    draftsByLanguageRef.current[language] = code;
     setLanguage(newLang);
-    setCode(DEFAULT_CODE[newLang] || "");
+    setCode(
+      draftsByLanguageRef.current[newLang] ?? DEFAULT_CODE[newLang] ?? "",
+    );
   };
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Could not copy code.");
+    }
   };
 
   const handleReset = () => {
-    setCode(DEFAULT_CODE[language] || "");
+    const template = DEFAULT_CODE[language] || "";
+    draftsByLanguageRef.current[language] = template;
+    setCode(template);
     setOutput(null);
   };
 
@@ -154,11 +181,9 @@ export const CodeEditor = memo(function CodeEditor({
     if (onSubmit) {
       setIsSubmitting(true);
       try {
-        setOutput("Submitting code to AI interviewer for review...");
+        setOutput("Submitting code for review...");
         await onSubmit(code, language);
-        setOutput(
-          "Code submitted successfully. AI is analyzing your approach.",
-        );
+        setOutput("Submitted. The interviewer is reviewing your solution.");
       } catch (error) {
         setOutput(
           error instanceof Error
@@ -169,7 +194,7 @@ export const CodeEditor = memo(function CodeEditor({
         setIsSubmitting(false);
       }
     } else {
-      setOutput("Running code...\n\n> Output will appear here");
+      setOutput("Running code...");
     }
   }, [code, language, onSubmit, disabled, isSubmitting]);
 
@@ -188,107 +213,104 @@ export const CodeEditor = memo(function CodeEditor({
         className,
       )}
     >
-      {/* Editor toolbar */}
-      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-muted/40 px-3">
-        <div className="flex items-center gap-2">
-          <Select value={language} onValueChange={handleLanguageChange}>
-            <SelectTrigger className="h-7 w-28 border-border/80 bg-background font-mono text-[11px] text-foreground">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="border-border bg-popover text-popover-foreground">
-              {LANGUAGES.map((lang) => (
-                <SelectItem
-                  key={lang.value}
-                  value={lang.value}
-                  className="font-mono text-xs focus:bg-accent focus:text-accent-foreground"
-                >
-                  {lang.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-muted/30 px-3">
+        <Select value={language} onValueChange={handleLanguageChange}>
+          <SelectTrigger className="h-7.5 w-32 rounded-[7px] border-border/80 bg-background text-[12.5px] font-medium text-foreground">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent className="rounded-[10px]">
+            {LANGUAGES.map((lang) => (
+              <SelectItem
+                key={lang.value}
+                value={lang.value}
+                className="text-[12.5px]"
+              >
+                {lang.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
         <div className="flex items-center gap-1">
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-6 text-muted-foreground transition-transform hover:bg-muted hover:text-foreground active:scale-95"
+              <button
+                type="button"
+                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-[7px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 onClick={handleReset}
                 aria-label="Reset code"
               >
-                <RotateCcw className="size-3" />
-              </Button>
+                <RotateCcw className="size-3.5" />
+              </button>
             </TooltipTrigger>
             <TooltipContent className="text-xs">Reset code</TooltipContent>
           </Tooltip>
 
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-6 text-muted-foreground transition-transform hover:bg-muted hover:text-foreground active:scale-95"
+              <button
+                type="button"
+                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-[7px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 onClick={handleCopy}
                 aria-label="Copy code"
               >
                 {copied ? (
-                  <Check className="size-3 text-primary" />
+                  <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" />
                 ) : (
-                  <Copy className="size-3" />
+                  <Copy className="size-3.5" />
                 )}
-              </Button>
+              </button>
             </TooltipTrigger>
             <TooltipContent className="text-xs">
-              {copied ? "Copied!" : "Copy code"}
+              {copied ? "Copied" : "Copy code"}
             </TooltipContent>
           </Tooltip>
 
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="hidden size-6 text-muted-foreground transition-transform hover:bg-muted hover:text-foreground active:scale-95 lg:inline-flex"
+              <button
+                type="button"
+                className="hidden size-7 cursor-pointer items-center justify-center rounded-[7px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:inline-flex"
                 onClick={onToggleExpand}
                 aria-label={isExpanded ? "Collapse editor" : "Expand editor"}
               >
                 {isExpanded ? (
-                  <Minimize2 className="size-3" />
+                  <Minimize2 className="size-3.5" />
                 ) : (
-                  <Maximize2 className="size-3" />
+                  <Maximize2 className="size-3.5" />
                 )}
-              </Button>
+              </button>
             </TooltipTrigger>
             <TooltipContent className="text-xs">
               {isExpanded ? "Collapse editor" : "Expand editor"}
             </TooltipContent>
           </Tooltip>
 
-          <Button
-            size="sm"
-            className="ml-1.5 h-7 gap-1.5 rounded-md px-2.5 text-xs font-medium transition-all active:scale-95"
+          <button
+            type="button"
+            className="btn-tactile-primary button-press-motion ms-1.5 inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 text-[12.5px] font-medium disabled:cursor-not-allowed"
             onClick={handleRun}
             disabled={isSubmitting || disabled}
           >
             <Send className="size-3" />
             <span>{isSubmitting ? "Sending..." : "Submit"}</span>
-            <kbd className="ml-0.5 hidden rounded border border-primary-foreground/30 bg-primary-foreground/10 px-1 py-0.2 font-mono text-[9px] uppercase tracking-wider sm:inline-block">
-              ⌘↵
+            <kbd className="hidden rounded bg-white/15 px-1 font-mono text-[10px] sm:inline-block">
+              {submitShortcutLabel}
             </kbd>
-          </Button>
+          </button>
         </div>
       </div>
 
-      {/* Editor */}
       <div className="min-h-0 flex-1">
         <Editor
           height="100%"
           language={language}
           value={code}
-          onChange={(value) => setCode(value || "")}
+          onChange={(value) => {
+            const next = value || "";
+            draftsByLanguageRef.current[language] = next;
+            setCode(next);
+          }}
           onMount={handleEditorMount}
           theme={monacoTheme}
           options={{
@@ -299,7 +321,7 @@ export const CodeEditor = memo(function CodeEditor({
             automaticLayout: true,
             tabSize: 2,
             wordWrap: "on",
-            padding: { top: 12, bottom: 12 },
+            padding: { top: 14, bottom: 14 },
             fontFamily: "JetBrains Mono, Fira Code, monospace",
             fontLigatures: true,
             cursorBlinking: "smooth",
@@ -310,18 +332,17 @@ export const CodeEditor = memo(function CodeEditor({
         />
       </div>
 
-      {/* Output terminal drawer */}
-      {output && (
-        <div className="shrink-0 border-t border-border/60 bg-muted/30">
-          <div className="flex items-center gap-1.5 border-b border-border/40 px-3 py-1 text-[10px] font-medium tracking-wider text-muted-foreground">
-            <Terminal className="size-3" />
-            <span className="font-mono uppercase">Console Output</span>
+      {output ? (
+        <div className="shrink-0 border-t border-border/70 bg-muted/35">
+          <div className="flex items-center gap-1.5 border-b border-border/60 px-3 py-1.5 text-[12px] font-medium text-muted-foreground">
+            <Terminal className="size-3.5" />
+            <span>Console</span>
           </div>
-          <pre className="max-h-20 overflow-auto p-2.5 font-mono text-xs text-foreground/90">
+          <pre className="cmdk-scroll max-h-20 overflow-auto px-3 py-2 font-mono text-[12px] text-foreground/90">
             {output}
           </pre>
         </div>
-      )}
+      ) : null}
     </div>
   );
 });

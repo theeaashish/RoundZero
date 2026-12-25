@@ -1,61 +1,67 @@
 "use client";
 
-import { Loader } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { GitHubIcon, GoogleIcon } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { authClient } from "@/lib/auth-client";
+
+type AuthErrorContext = {
+  error?: {
+    message?: string;
+  };
+};
+
+function getSafeRedirectUrl(raw?: string): string {
+  if (
+    !raw ||
+    !raw.startsWith("/") ||
+    raw.startsWith("//") ||
+    raw.includes("\\")
+  ) {
+    return "/dashboard";
+  }
+  return raw;
+}
 
 export default function LoginForm({
   redirectUrl = "/dashboard",
 }: {
   redirectUrl?: string;
 }) {
-  type AuthErrorContext = {
-    error?: {
-      message?: string;
-    };
-  };
-
+  const safeRedirectUrl = getSafeRedirectUrl(redirectUrl);
   const [githubPending, startGithubTransition] = useTransition();
   const [googlePending, startGoogleTransition] = useTransition();
+  const isPending = githubPending || googlePending;
 
-  async function signInWithGithub() {
+  function signInWithGithub() {
     startGithubTransition(async () => {
       await authClient.signIn.social({
         provider: "github",
-        callbackURL: redirectUrl,
+        callbackURL: safeRedirectUrl,
         fetchOptions: {
           onSuccess: () => {
-            toast.success("Signed in with GitHub, redirecting to dashboard...");
+            toast.success("Redirecting to your dashboard...");
           },
           onError: (ctx: AuthErrorContext) => {
-            toast.error(ctx.error?.message || "Failed to sign in with GitHub");
+            toast.error(ctx.error?.message || "Failed to sign in with GitHub.");
           },
         },
       });
     });
   }
 
-  async function signInWithGoogle() {
+  function signInWithGoogle() {
     startGoogleTransition(async () => {
       await authClient.signIn.social({
         provider: "google",
-        callbackURL: redirectUrl,
+        callbackURL: safeRedirectUrl,
         fetchOptions: {
           onSuccess: () => {
-            toast.success("Signed in with Google, redirecting to dashboard...");
+            toast.success("Redirecting to your dashboard...");
           },
           onError: (ctx: AuthErrorContext) => {
-            toast.error(ctx.error?.message || "Failed to sign in with Google");
+            toast.error(ctx.error?.message || "Failed to sign in with Google.");
           },
         },
       });
@@ -63,60 +69,60 @@ export default function LoginForm({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-xl text-center">Welcome back!</CardTitle>
-        <CardDescription className="text-center">
-          Login with your GitHub or Google Account
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <Button
-          onClick={signInWithGithub}
-          disabled={githubPending}
-          className="w-full cursor-pointer"
-          variant="outline"
-        >
-          {githubPending ? (
-            <>
-              <Loader className="size-4 animate-spin" />
-              Loading...
-            </>
-          ) : (
-            <>
-              <GitHubIcon className="size-5" />
-              Sign in with GitHub
-            </>
-          )}
-        </Button>
-        <Button
+    <div className="w-full max-w-[360px] space-y-7">
+      <div className="space-y-2 text-center">
+        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.03em] text-foreground">
+          Welcome back
+        </h1>
+        <p className="text-[14px] leading-relaxed text-muted-foreground">
+          Sign in to run voice interviews, architecture practice, and scored
+          reports.
+        </p>
+      </div>
+
+      <div className="space-y-3">
+        <button
+          type="button"
           onClick={signInWithGoogle}
-          disabled={googlePending}
-          className="w-full cursor-pointer"
-          variant="outline"
+          disabled={isPending}
+          className="btn-tactile-outline button-press-motion flex h-10.5 w-full cursor-pointer items-center justify-center gap-2.5 rounded-[10px] px-4 text-[13.5px] font-medium disabled:cursor-not-allowed"
         >
           {googlePending ? (
             <>
-              <Loader className="size-4 animate-spin" />
-              Loading...
+              <Loader2 className="size-4 animate-spin text-muted-foreground" />
+              <span>Continuing with Google...</span>
             </>
           ) : (
             <>
-              <GoogleIcon className="size-5" />
-              Sign in with Google
+              <GoogleIcon className="size-[18px] shrink-0" />
+              <span>Continue with Google</span>
             </>
           )}
-        </Button>
+        </button>
 
-        {/* <div
-          className="relative text-center text-sm after:absolute after:inset-0 after:top-1/2
-            after:z-0 after:flex after:items-center after:border-t after:border-border"
+        <button
+          type="button"
+          onClick={signInWithGithub}
+          disabled={isPending}
+          className="btn-tactile-outline button-press-motion flex h-10.5 w-full cursor-pointer items-center justify-center gap-2.5 rounded-[10px] px-4 text-[13.5px] font-medium disabled:cursor-not-allowed"
         >
-          <span className="relative z-10 bg-card px-2 text-muted-foreground">
-            Or continue with
-          </span>
-        </div> */}
-      </CardContent>
-    </Card>
+          {githubPending ? (
+            <>
+              <Loader2 className="size-4 animate-spin text-muted-foreground" />
+              <span>Continuing with GitHub...</span>
+            </>
+          ) : (
+            <>
+              <GitHubIcon className="size-[18px] shrink-0" />
+              <span>Continue with GitHub</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      <p className="text-center text-[12.5px] leading-relaxed text-muted-foreground">
+        New accounts are created automatically on your first sign-in.
+      </p>
+    </div>
   );
 }

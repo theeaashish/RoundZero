@@ -4,6 +4,7 @@ import {
   type ChangeEvent,
   type DragEvent,
   type InputHTMLAttributes,
+  type RefObject,
   useCallback,
   useRef,
   useState,
@@ -54,7 +55,7 @@ export type FileUploadActions = {
   getInputProps: (
     props?: InputHTMLAttributes<HTMLInputElement>,
   ) => InputHTMLAttributes<HTMLInputElement> & {
-    ref: any;
+    ref: RefObject<HTMLInputElement | null>;
   };
 };
 
@@ -124,7 +125,9 @@ export const useFileUpload = (
   const createPreview = useCallback(
     (file: File | FileMetadata): string | undefined => {
       if (file instanceof File) {
-        return URL.createObjectURL(file);
+        return file.type.startsWith("image/")
+          ? URL.createObjectURL(file)
+          : undefined;
       }
       return file.url;
     },
@@ -141,11 +144,7 @@ export const useFileUpload = (
   const clearFiles = useCallback(() => {
     // Clean up object URLs
     for (const file of state.files ?? []) {
-      if (
-        file.preview &&
-        file.file instanceof File &&
-        file.file.type.startsWith("image/")
-      ) {
+      if (file.preview?.startsWith("blob:")) {
         URL.revokeObjectURL(file.preview);
       }
     }
@@ -272,11 +271,7 @@ export const useFileUpload = (
   const removeFile = useCallback(
     (id: string) => {
       const fileToRemove = state.files.find((file) => file.id === id);
-      if (
-        fileToRemove?.preview &&
-        fileToRemove.file instanceof File &&
-        fileToRemove.file.type.startsWith("image/")
-      ) {
+      if (fileToRemove?.preview?.startsWith("blob:")) {
         URL.revokeObjectURL(fileToRemove.preview);
       }
 
@@ -367,7 +362,7 @@ export const useFileUpload = (
         accept: props.accept || accept,
         multiple: props.multiple !== undefined ? props.multiple : multiple,
         onChange: handleFileChange,
-        ref: inputRef as any,
+        ref: inputRef,
         type: "file" as const,
       };
     },

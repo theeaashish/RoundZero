@@ -2,14 +2,15 @@ import { ORPCError } from "@orpc/client";
 import { z } from "zod";
 import { assertFeatureAccess } from "@/lib/billing/subscription";
 import db from "@/lib/prisma";
+import { complexitySchema } from "@/lib/validations/practice";
 import type { Context } from "@/server/orpc";
 
 const DEFAULT_LIMIT = 12;
 const MAX_LIMIT = 50;
 
 export const getProblemsInputSchema = z.object({
-  search: z.string().optional(),
-  complexity: z.string().optional(),
+  search: z.string().trim().max(200).optional(),
+  complexity: z.union([z.literal("ALL"), complexitySchema]).optional(),
   cursor: z.string().uuid().optional(),
   limit: z.number().int().min(1).max(MAX_LIMIT).default(DEFAULT_LIMIT),
 });
@@ -46,9 +47,7 @@ export async function getProblems({
             ],
           }
         : {},
-      complexity && complexity !== "ALL"
-        ? { complexity: complexity.toUpperCase() }
-        : {},
+      complexity && complexity !== "ALL" ? { complexity } : {},
     ],
   };
 
@@ -77,8 +76,8 @@ export async function getProblems({
 
   let nextCursor: string | null = null;
   if (items.length > limit) {
-    const nextItem = items.pop();
-    nextCursor = nextItem ? nextItem.id : null;
+    items.pop();
+    nextCursor = items.at(-1)?.id ?? null;
   }
 
   return {

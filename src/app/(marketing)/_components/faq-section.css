@@ -1,0 +1,42 @@
+.faq-section {
+  --faq-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.faq-trigger {
+  -webkit-tap-highlight-color: transparent;
+  transition: color 150ms var(--faq-ease-out);
+}
+
+.faq-chevron {
+  transition:
+    transform 220ms var(--faq-ease-out),
+    color 150ms var(--faq-ease-out);
+}
+
+.faq-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 190ms var(--faq-ease-out),
+    opacity 150ms ease-out;
+}
+
+.faq-panel[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 240ms var(--faq-ease-out),
+    opacity 200ms ease-out 30ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faq-chevron {
+    transition: color 150ms ease-out;
+  }
+
+  .faq-panel,
+  .faq-panel[data-open="true"] {
+    transition: opacity 150ms ease-out;
+  }
+}

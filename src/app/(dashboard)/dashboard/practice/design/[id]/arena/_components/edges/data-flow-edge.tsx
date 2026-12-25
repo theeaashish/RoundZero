@@ -34,7 +34,7 @@ function getEdgeStrokeColor(
   }
   if (selected) return "var(--primary)";
   if (hovered) return "color-mix(in oklch, var(--primary) 70%, transparent)";
-  return "color-mix(in oklch, var(--muted-foreground) 40%, transparent)";
+  return "color-mix(in oklch, var(--muted-foreground) 55%, transparent)";
 }
 
 function getPacketColor(simulation?: {
@@ -65,7 +65,8 @@ function DataFlowEdgeComponent({
   const packetCount = running ? (result?.packetsByEdge[id] ?? 0) : 0;
   const [hovered, setHovered] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
-  const [label, setLabel] = useState(data?.label ?? "");
+  const [draftLabel, setDraftLabel] = useState("");
+  const currentLabel = data?.label ?? "";
 
   const [edgePath, labelX, labelY] = getBezierPath({
     sourceX,
@@ -80,16 +81,24 @@ function DataFlowEdgeComponent({
     setEdges((edges) => edges.filter((e) => e.id !== id));
   }, [id, setEdges]);
 
+  const startEditing = useCallback(() => {
+    setDraftLabel(currentLabel);
+    setIsEditing(true);
+  }, [currentLabel]);
+
   const commitLabel = useCallback(() => {
     setIsEditing(false);
     setEdges((edges) =>
       edges.map((e) =>
         e.id === id
-          ? { ...e, data: { ...e.data, label: label.trim() || undefined } }
+          ? {
+              ...e,
+              data: { ...e.data, label: draftLabel.trim() || undefined },
+            }
           : e,
       ),
     );
-  }, [id, label, setEdges]);
+  }, [draftLabel, id, setEdges]);
 
   const strokeColor = getEdgeStrokeColor(simulation, selected, hovered);
   const packetColor = getPacketColor(simulation);
@@ -116,17 +125,23 @@ function DataFlowEdgeComponent({
           strokeWidth: simulation
             ? 1.8 + simulation.intensity * 2.2
             : selected
-              ? 2.5
-              : 1.8,
+              ? 2.25
+              : 1.5,
           stroke: strokeColor,
-          strokeDasharray: simulation?.failed ? "3 7" : "6 4",
+          strokeDasharray: simulation?.failed
+            ? "3 7"
+            : data?.flowType === "ASYNC"
+              ? "5 4"
+              : undefined,
           opacity: simulation && simulation.kind === "idle" ? 0.35 : 1,
           transition: "stroke 0.2s, stroke-width 0.2s, opacity 0.2s",
         }}
         className={cn(
           simulation?.kind === "failed"
             ? "load-test-edge-failed"
-            : "animated-dash",
+            : data?.flowType === "ASYNC" || simulation?.kind === "flowing"
+              ? "animated-dash"
+              : undefined,
         )}
       />
 
@@ -162,14 +177,14 @@ function DataFlowEdgeComponent({
             <input
               // biome-ignore lint/a11y/noAutofocus: Autofocus required for inline editing
               autoFocus
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
+              value={draftLabel}
+              onChange={(e) => setDraftLabel(e.target.value)}
               onBlur={commitLabel}
               onKeyDown={(e) => {
                 if (e.key === "Enter") commitLabel();
                 if (e.key === "Escape") {
                   setIsEditing(false);
-                  setLabel(data?.label ?? "");
+                  setDraftLabel(currentLabel);
                 }
               }}
               className="h-6 w-20 rounded-md border border-primary/40 bg-background px-1.5 text-[10px] font-medium text-foreground shadow-sm outline-none focus:ring-1 focus:ring-primary/40 text-center"
@@ -177,18 +192,18 @@ function DataFlowEdgeComponent({
           ) : (
             <button
               type="button"
-              onClick={() => setIsEditing(true)}
+              onClick={startEditing}
               className={cn(
-                "flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition-all cursor-pointer",
-                label
-                  ? "border-border/60 bg-background/95 text-foreground/80 shadow-sm backdrop-blur-sm hover:border-primary/40"
-                  : "border-transparent bg-transparent text-muted-foreground/50 hover:border-border/40 hover:bg-background/80 hover:text-muted-foreground",
+                "flex cursor-pointer items-center gap-1 rounded-[6px] border px-2 py-0.5 text-[10.5px] font-medium transition-colors",
+                currentLabel
+                  ? "border-border/80 bg-card text-foreground shadow-sm hover:border-primary/40"
+                  : "border-transparent bg-transparent text-muted-foreground/60 hover:border-border/60 hover:bg-card hover:text-foreground",
                 (hovered || selected) &&
-                  !label &&
-                  "border-border/40 bg-background/80 text-muted-foreground",
+                  !currentLabel &&
+                  "border-border/60 bg-card text-muted-foreground",
               )}
             >
-              {label || (hovered || selected ? "add label" : "")}
+              {currentLabel || (hovered || selected ? "Add label" : "")}
             </button>
           )}
 
@@ -197,9 +212,10 @@ function DataFlowEdgeComponent({
             <button
               type="button"
               onClick={onDelete}
-              className="absolute -right-2 -top-2 flex h-4 w-4 items-center justify-center rounded-full border border-border/60 bg-background shadow-sm transition-colors hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+              aria-label="Delete connection"
+              className="absolute -end-2 -top-2 flex size-4 cursor-pointer items-center justify-center rounded-full border border-border/80 bg-card shadow-sm transition-colors hover:border-rose-500/50 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400"
             >
-              <X className="h-2.5 w-2.5" />
+              <X className="size-2.5" />
             </button>
           )}
         </div>

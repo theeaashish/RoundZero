@@ -1,6 +1,3 @@
-import { AlertTriangle, CheckCircle2, ShieldCheck } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Sheet,
   SheetContent,
@@ -15,8 +12,8 @@ import {
 import { cn } from "@/lib/utils";
 
 function scoreGrade(score: number): string {
-  if (score >= 80) return "Excellent";
-  if (score >= 60) return "Good";
+  if (score >= 80) return "Strong";
+  if (score >= 60) return "Solid";
   if (score >= 40) return "Needs work";
   return "Critical";
 }
@@ -37,122 +34,100 @@ export function LoadTestSummary({
   if (!result) return null;
 
   const { bottleneckRisk } = result;
+  const riskDot =
+    bottleneckRisk === "CRITICAL"
+      ? "bg-rose-500"
+      : bottleneckRisk === "LOW"
+        ? "bg-emerald-500"
+        : "bg-amber-500";
 
-  const riskClass = cn(
-    bottleneckRisk === "CRITICAL" &&
-      "border-destructive/50 bg-destructive/10 text-destructive",
-
-    ["HIGH", "MEDIUM"].includes(bottleneckRisk) &&
-      "border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400",
-
-    bottleneckRisk === "LOW" &&
-      "border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  );
+  const riskLabel =
+    bottleneckRisk.charAt(0) + bottleneckRisk.slice(1).toLowerCase();
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex h-full w-full flex-col p-0 sm:max-w-xl">
-        {/* Header */}
-        <SheetHeader className="shrink-0 border-b border-border/50 p-6 pb-4">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <SheetTitle className="text-lg font-bold">
-                Resilience at {formatLoadTestRps(result.rps)} RPS
-              </SheetTitle>
-              <SheetDescription className="mt-1 text-xs">
-                Deterministic architecture simulation evaluation.
-              </SheetDescription>
-            </div>
-            <Badge
-              variant="outline"
-              className={cn(
-                "px-3 py-1 text-xs font-bold uppercase tracking-wider",
-                riskClass,
-              )}
-            >
-              Risk: {result.bottleneckRisk}
-            </Badge>
-          </div>
-
-          <div className="mt-4 flex items-baseline gap-3">
-            <span className="text-3xl font-extrabold text-foreground tracking-tight">
-              {scoreGrade(result.score)}
+      <SheetContent className="flex h-full w-full flex-col gap-0 p-0 sm:max-w-xl">
+        <SheetHeader className="shrink-0 border-b border-border/70 px-6 py-5">
+          <div className="flex flex-wrap items-center gap-2.5 pe-8">
+            <SheetTitle className="text-[18px] font-semibold tracking-[-0.02em] text-foreground">
+              Load test · {formatLoadTestRps(result.rps)} RPS
+            </SheetTitle>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-[12px] font-medium text-foreground">
+              <span className={cn("size-1.5 rounded-full", riskDot)} />
+              {riskLabel} risk
             </span>
-            <span className="font-mono text-lg font-bold text-muted-foreground">
-              {result.score} / 100
+          </div>
+          <SheetDescription className="text-[13px] text-muted-foreground">
+            Rule-based simulation summary for your current diagram.
+          </SheetDescription>
+
+          <div className="mt-3 flex items-baseline gap-2 tabular-nums">
+            <span className="text-[32px] leading-none font-semibold tracking-[-0.03em] text-foreground">
+              {result.score}
+            </span>
+            <span className="text-[14px] text-muted-foreground">
+              / 100 · {scoreGrade(result.score)}
             </span>
           </div>
         </SheetHeader>
 
-        {/* Content Body */}
         {result.emptyReason ? (
-          <div className="p-6 text-sm text-muted-foreground">
+          <div className="p-6 text-[13.5px] text-muted-foreground">
             {result.summary}
           </div>
         ) : (
-          <ScrollArea className="flex-1 px-6 py-5">
+          <div className="cmdk-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-6">
             <div className="space-y-6 pb-6">
-              {/* 3 Metric Score Tiles */}
-              <div className="grid grid-cols-3 gap-3">
-                <ScoreCard label="Overall Score" value={result.score} />
-                <ScoreCard label="Resilience" value={result.resilienceScore} />
-                <ScoreCard label="Patterns" value={result.patternScore} />
+              <div className="grid grid-cols-3 divide-x divide-border/70 overflow-hidden rounded-[12px] border border-border/80 bg-card">
+                <ScoreCell label="Overall" value={result.score} />
+                <ScoreCell label="Resilience" value={result.resilienceScore} />
+                <ScoreCell label="Patterns" value={result.patternScore} />
               </div>
 
-              {/* Safe Capacity Callout */}
-              <div className="flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-4 text-xs leading-relaxed text-foreground shadow-sm">
-                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-                <div>
-                  <div className="font-semibold text-foreground">
-                    Highest Safe Simulated Capacity:{" "}
-                    <span className="font-mono font-bold text-primary text-sm">
-                      {result.maxSafeRps
-                        ? `${formatLoadTestRps(result.maxSafeRps)} RPS`
-                        : "None"}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-muted-foreground text-[11px]">
-                    This is an educational, rule-based simulation model rather
-                    than a production hardware benchmark.
-                  </p>
-                </div>
+              <div className="rounded-[12px] bg-muted/50 px-4 py-3.5 text-[13px] leading-relaxed text-foreground">
+                <span className="font-medium">Safe simulated capacity: </span>
+                <span className="font-semibold tabular-nums">
+                  {result.maxSafeRps
+                    ? `${formatLoadTestRps(result.maxSafeRps)} RPS`
+                    : "Below target"}
+                </span>
+                <p className="mt-1 text-[12px] text-muted-foreground">
+                  Educational model based on node topology and instance counts,
+                  not a live hardware benchmark.
+                </p>
               </div>
 
-              {/* Strengths List */}
               {result.strengths.length > 0 ? (
                 <FindingSection
-                  title="Architectural Strengths"
+                  title="Strengths"
                   findings={result.strengths}
                   positive
                   onSelectNode={onSelectNode}
                 />
               ) : null}
 
-              {/* Risks & Improvements List */}
               {result.risks.length > 0 ? (
                 <FindingSection
-                  title="Identified Bottlenecks & Improvements"
+                  title="Bottlenecks & fixes"
                   findings={result.risks}
                   onSelectNode={onSelectNode}
                 />
               ) : null}
             </div>
-          </ScrollArea>
+          </div>
         )}
       </SheetContent>
     </Sheet>
   );
 }
 
-function ScoreCard({ label, value }: { label: string; value: number }) {
+function ScoreCell({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-2xl border border-border/60 bg-card p-3.5 text-center shadow-sm">
-      <div className="font-mono text-2xl font-black text-foreground tabular-nums">
+    <div className="px-4 py-3 text-center">
+      <div className="text-[20px] font-semibold text-foreground tabular-nums">
         {value}
       </div>
-      <div className="mt-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-        {label}
-      </div>
+      <div className="mt-0.5 text-[11.5px] text-muted-foreground">{label}</div>
     </div>
   );
 }
@@ -168,49 +143,42 @@ function FindingSection({
   positive?: boolean;
   onSelectNode?: (nodeId: string) => void;
 }) {
-  const Icon = positive ? CheckCircle2 : AlertTriangle;
   return (
-    <section className="space-y-3">
-      <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-        {title} ({findings.length})
-      </h3>
-      <div className="space-y-3">
+    <section className="space-y-2.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-[13.5px] font-semibold text-foreground">{title}</h3>
+        <span className="text-[12px] text-muted-foreground tabular-nums">
+          {findings.length}
+        </span>
+      </div>
+
+      <ul className="divide-y divide-border/70 rounded-[12px] border border-border/80 bg-card px-4">
         {findings.map((item) => (
-          <div
-            key={item.id}
-            className="rounded-2xl border border-border/60 bg-card p-4 shadow-sm space-y-2"
-          >
-            <div className="flex items-start gap-3">
-              <Icon
+          <li key={item.id} className="space-y-2 py-3.5">
+            <div className="flex items-start gap-2.5">
+              <span
+                aria-hidden="true"
                 className={cn(
-                  "mt-0.5 h-4 w-4 shrink-0",
-                  positive
-                    ? "text-emerald-500"
-                    : "text-amber-500 dark:text-amber-400",
+                  "mt-1.5 size-1.5 shrink-0 rounded-full",
+                  positive ? "bg-emerald-500" : "bg-amber-500",
                 )}
               />
-              <div className="flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-sm font-semibold text-foreground">
-                    {item.title}
-                  </h4>
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              <div className="min-w-0 flex-1 space-y-1">
+                <h4 className="text-[13.5px] font-medium text-foreground">
+                  {item.title}
+                </h4>
+                <p className="text-[12.5px] leading-relaxed text-muted-foreground">
                   {item.detail}
                 </p>
 
-                {/* Clickable Affected Nodes */}
                 {item.nodeIds.length > 0 && onSelectNode ? (
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                    <span className="text-[10px] font-medium text-muted-foreground">
-                      Components:
-                    </span>
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
                     {item.nodeIds.map((nodeId) => (
                       <button
                         key={nodeId}
                         type="button"
                         onClick={() => onSelectNode(nodeId)}
-                        className="cursor-pointer inline-flex items-center rounded-lg border border-border/70 bg-muted/60 px-2 py-0.5 font-mono text-[10px] font-medium text-foreground hover:border-primary/50 hover:bg-primary/10 transition-colors"
+                        className="cursor-pointer rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] font-medium text-foreground transition-colors hover:bg-primary/10 hover:text-primary"
                       >
                         {nodeId}
                       </button>
@@ -219,18 +187,16 @@ function FindingSection({
                 ) : null}
 
                 {item.suggestion ? (
-                  <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs text-foreground">
-                    <span className="font-bold text-primary mr-1">
-                      Improvement:
-                    </span>
+                  <p className="pt-1 text-[12.5px] leading-relaxed text-foreground/90">
+                    <span className="font-medium text-primary">Fix: </span>
                     {item.suggestion}
-                  </div>
+                  </p>
                 ) : null}
               </div>
             </div>
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }

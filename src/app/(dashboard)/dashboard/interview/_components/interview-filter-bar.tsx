@@ -1,13 +1,13 @@
 "use client";
 
-import { Check, ChevronDown, Filter } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Check, ChevronDown } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 import {
   INTERVIEW_STATUS,
   type InterviewStatus,
@@ -18,65 +18,106 @@ interface InterviewFilterBarProps {
   onStatusChange: (status: InterviewStatus | "ALL") => void;
 }
 
-const FILTER_OPTIONS = [
-  { label: "All Interviews", value: "ALL" },
-  { label: "Completed", value: INTERVIEW_STATUS.COMPLETED },
-  { label: "In Progress", value: INTERVIEW_STATUS.IN_PROGRESS },
-  { label: "Failed", value: INTERVIEW_STATUS.FAILED },
-  { label: "Setup", value: INTERVIEW_STATUS.SETUP },
+const FILTER_OPTIONS: ReadonlyArray<{
+  label: string;
+  value: InterviewStatus | "ALL";
+  dotClass: string;
+}> = [
+  {
+    label: "All statuses",
+    value: "ALL",
+    dotClass: "border border-muted-foreground/55 bg-transparent",
+  },
+  {
+    label: "Completed",
+    value: INTERVIEW_STATUS.COMPLETED,
+    dotClass: "bg-emerald-500",
+  },
+  {
+    label: "In progress",
+    value: INTERVIEW_STATUS.IN_PROGRESS,
+    dotClass: "bg-amber-500",
+  },
+  {
+    label: "Setup",
+    value: INTERVIEW_STATUS.SETUP,
+    dotClass: "bg-muted-foreground/55",
+  },
+  {
+    label: "Failed",
+    value: INTERVIEW_STATUS.FAILED,
+    dotClass: "bg-rose-500",
+  },
 ];
 
 export function InterviewFilterBar({
   currentStatus,
   onStatusChange,
 }: InterviewFilterBarProps) {
-  const activeLabel = FILTER_OPTIONS.find(
-    (opt) => opt.value === currentStatus,
-  )?.label;
+  const activeOption =
+    FILTER_OPTIONS.find((opt) => opt.value === currentStatus) ??
+    FILTER_OPTIONS[0];
 
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="flex items-center gap-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-9 border-border/40 bg-background/50 backdrop-blur-sm"
-            >
-              <Filter className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
-              <span>{activeLabel}</span>
-              <ChevronDown className="ml-2 h-3.5 w-3.5 text-muted-foreground" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-[180px]">
-            {FILTER_OPTIONS.map((option) => (
-              <DropdownMenuItem
-                key={option.value}
-                onClick={() => onStatusChange(option.value as any)}
-                className="flex items-center justify-between cursor-pointer"
-              >
-                {option.label}
-                {currentStatus === option.value && (
-                  <Check className="h-4 w-4 text-primary" />
-                )}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="inline-flex h-8.5 shrink-0 cursor-pointer items-center gap-2 rounded-[9px] border border-border/80 bg-card px-3 text-[12.5px] font-medium text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {currentStatus !== "ALL" ? (
+            <span
+              className={cn(
+                "size-1.5 shrink-0 rounded-full",
+                activeOption.dotClass,
+              )}
+              aria-hidden="true"
+            />
+          ) : null}
+          <span>{activeOption.label}</span>
+          <ChevronDown
+            className="size-3.5 text-muted-foreground"
+            strokeWidth={1.75}
+          />
+        </button>
+      </DropdownMenuTrigger>
 
-      {/* Stats indicators could go here */}
-      <div className="hidden sm:flex items-center gap-4 text-xs font-medium text-muted-foreground">
-        <div className="flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-          <span>Completed</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
-          <span>In Progress</span>
-        </div>
-      </div>
-    </div>
+      <DropdownMenuContent
+        align="start"
+        sideOffset={6}
+        className="w-[172px] rounded-[12px] border border-border/80 bg-popover p-1 shadow-lg"
+      >
+        {FILTER_OPTIONS.map((option) => {
+          const selected = currentStatus === option.value;
+          return (
+            <DropdownMenuItem
+              key={option.value}
+              onClick={() => onStatusChange(option.value)}
+              className={cn(
+                "flex cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-[13px] transition-colors focus:bg-muted focus:text-foreground",
+                selected ? "font-medium text-foreground" : "text-foreground/85",
+              )}
+            >
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span
+                  className={cn(
+                    "size-1.5 shrink-0 rounded-full",
+                    option.dotClass,
+                  )}
+                  aria-hidden="true"
+                />
+                <span className="truncate">{option.label}</span>
+              </span>
+              {selected ? (
+                <Check
+                  className="size-3.5 shrink-0 text-foreground"
+                  strokeWidth={2}
+                />
+              ) : null}
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

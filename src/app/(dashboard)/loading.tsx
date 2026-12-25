@@ -1,14 +1,18 @@
-import { Loader2 } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function DashboardLoading() {
   return (
-    <div className="flex h-screen w-full items-center justify-center bg-background">
-      <div className="flex flex-col items-center gap-4">
-        <div className="flex items-center gap-2">
-          <Loader2 className="h-4 w-4 animate-spin text-primary" />
-          <p className="text-sm text-muted-foreground font-medium">
-            Loading dashboard...
-          </p>
+    <div className="mx-auto w-full max-w-[1280px] space-y-6 px-5 py-6 sm:px-8 sm:py-8">
+      <output className="sr-only">Loading page…</output>
+      <div aria-hidden="true" className="space-y-6">
+        <div className="space-y-2">
+          <Skeleton className="h-7 w-44 max-w-full" />
+          <Skeleton className="h-4 w-72 max-w-full" />
+        </div>
+        <div className="rounded-[16px] border border-border/80 bg-card p-5">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="mt-4 h-4 w-2/3" />
+          <Skeleton className="mt-3 h-4 w-1/2" />
         </div>
       </div>
     </div>

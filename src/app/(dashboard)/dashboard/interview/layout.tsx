@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 export const metadata = {
-  title: "Interviews | Interview AI",
+  title: "Interviews | RoundZero",
   description: "Practice and review your interviews",
 };
 
