@@ -1,6 +1,8 @@
 import {
   buildDeepgramParams,
   getSupportedMimeType,
+  requestInterviewMicrophone,
+  stopStreamTracks,
 } from "@/lib/live-stt-utils";
 import { orpcClient } from "@/lib/orpc-client";
 import type { UtteranceAssembler } from "./utterance-assembler";
@@ -9,12 +11,6 @@ const DEEPGRAM_WSS_BASE = "wss://api.deepgram.com/v1/listen";
 const RECORDER_TIMESLICE_MS = 100;
 const CONNECTION_TIMEOUT_MS = 10_000;
 const KEEP_ALIVE_INTERVAL_MS = 8000;
-
-const AUDIO_CONSTRAINTS: MediaTrackConstraints = {
-  echoCancellation: true,
-  noiseSuppression: true,
-  autoGainControl: true,
-};
 
 export interface DeepgramSessionHandlers {
   /** Fired on an unexpected close AFTER a successful open. The owner is
@@ -50,11 +46,26 @@ export class DeepgramSession {
     keyterms?: string[];
     assembler: UtteranceAssembler;
     handlers: DeepgramSessionHandlers;
+    stream?: MediaStream;
+    signal: AbortSignal;
   }): Promise<DeepgramSession> {
-    const { apiKey, stream } = await acquireMicAndToken();
+    const { signal } = options;
+    let stream = options.stream;
     let ws: WebSocket | null = null;
+    const stopMic = () => {
+      if (stream) stopStreamTracks(stream);
+    };
+    signal.addEventListener("abort", stopMic, { once: true });
+
     try {
-      ws = await openDeepgramSocket(apiKey, options.keyterms);
+      signal.throwIfAborted();
+      const token = orpcClient.media.deepgramToken({}, { signal });
+      // Token acquisition can finish while the browser is still showing its prompt.
+      void token.catch(() => {});
+      stream ??= await requestInterviewMicrophone();
+      signal.throwIfAborted();
+      const { apiKey } = await token;
+      ws = await openDeepgramSocket(apiKey, options.keyterms, signal);
       return new DeepgramSession(
         stream,
         ws,
@@ -69,8 +80,10 @@ export class DeepgramSession {
           // Socket was already closed or closing.
         }
       }
-      stopStreamTracks(stream);
+      stopMic();
       throw error;
+    } finally {
+      signal.removeEventListener("abort", stopMic);
     }
   }
 
@@ -184,70 +197,50 @@ export class DeepgramSession {
 
 async function openDeepgramSocket(
   apiKey: string,
-  keyterms?: string[],
+  keyterms: string[] | undefined,
+  signal: AbortSignal,
 ): Promise<WebSocket> {
+  signal.throwIfAborted();
   const ws = new WebSocket(
     `${DEEPGRAM_WSS_BASE}?${buildDeepgramParams(keyterms)}`,
     ["token", apiKey],
   );
 
-  await new Promise<void>((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      reject(new Error("Deepgram connection timed out"));
-    }, CONNECTION_TIMEOUT_MS);
-
-    ws.onopen = () => {
-      clearTimeout(timeout);
-      resolve();
-    };
-    // A `close` event always follows an error and carries the close code,
-    // so all rejection detail is surfaced from there.
-    ws.onerror = () => {};
-    ws.onclose = (event) => {
-      clearTimeout(timeout);
-      reject(
-        new Error(
-          `Deepgram handshake failed (code ${event.code}${event.reason ? `: ${event.reason}` : ""})`,
-        ),
-      );
-    };
-  });
-
-  if (ws.readyState !== WebSocket.OPEN) {
-    throw new Error("Deepgram closed during connection setup");
-  }
-  return ws;
-}
-
-// Start token minting and mic acquisition concurrently, but make sure a
-// late token failure never leaks the already-acquired mic stream.
-async function acquireMicAndToken(): Promise<{
-  apiKey: string;
-  stream: MediaStream;
-}> {
-  const tokenPromise = orpcClient.media.deepgramToken({});
-
-  let stream: MediaStream;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let abort: (() => void) | undefined;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: AUDIO_CONSTRAINTS,
+    await new Promise<void>((resolve, reject) => {
+      timeout = setTimeout(() => {
+        reject(new Error("Deepgram connection timed out"));
+      }, CONNECTION_TIMEOUT_MS);
+
+      abort = () => reject(signal.reason);
+      signal.addEventListener("abort", abort, { once: true });
+      ws.onopen = () => {
+        resolve();
+      };
+      // A `close` event always follows an error and carries the close code,
+      // so all rejection detail is surfaced from there.
+      ws.onerror = () => {};
+      ws.onclose = (event) => {
+        reject(
+          new Error(
+            `Deepgram handshake failed (code ${event.code}${event.reason ? `: ${event.reason}` : ""})`,
+          ),
+        );
+      };
     });
-  } catch (error) {
-    void tokenPromise.catch(() => {});
-    throw error;
-  }
 
-  try {
-    const { apiKey } = await tokenPromise;
-    return { apiKey, stream };
+    signal.throwIfAborted();
+    if (ws.readyState !== WebSocket.OPEN) {
+      throw new Error("Deepgram closed during connection setup");
+    }
+    return ws;
   } catch (error) {
-    stopStreamTracks(stream);
+    ws.close();
     throw error;
+  } finally {
+    clearTimeout(timeout);
+    if (abort) signal.removeEventListener("abort", abort);
   }
-}
-
-function stopStreamTracks(stream: MediaStream): void {
-  stream.getTracks().forEach((track) => {
-    track.stop();
-  });
 }

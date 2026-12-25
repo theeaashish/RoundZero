@@ -2,13 +2,10 @@ import { Plus } from "lucide-react";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { serverClient } from "@/lib/orpc-server";
 import { os_context } from "@/server/orpc";
 import { HistoryStats } from "./_components/history-stats";
-import { InterviewList } from "./_components/interview-list";
-import { SystemDesignHistoryList } from "./_components/system-design-history-list";
+import { HistoryWorkspace } from "./_components/history-workspace";
 
 export const metadata = {
   title: "History",
@@ -22,7 +19,6 @@ export default async function InterviewPage() {
     redirect("/sign-in?error=session");
   }
 
-  // Fetch initial data on server using the dedicated server client
   const [initialData, initialAttempts, interviewStats, inProgressData] =
     await Promise.all([
       serverClient.interview.list({
@@ -42,24 +38,24 @@ export default async function InterviewPage() {
     ]);
 
   return (
-    <div className="flex flex-col gap-8 p-8 w-full animate-in fade-in duration-500">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border/40 pb-6">
+    <div className="mx-auto w-full max-w-[1280px] space-y-6 px-5 py-6 sm:px-8 sm:py-8">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div className="space-y-1">
-          <h1 className="text-3xl font-bold tracking-tight">History</h1>
-          <p className="text-muted-foreground">
-            Track your interview and system design progress in one place.
+          <h1 className="text-[24px] font-medium leading-[1.15] tracking-[-0.03em] text-foreground sm:text-[28px]">
+            History
+          </h1>
+          <p className="text-[13.5px] text-muted-foreground">
+            Past mock interviews and system design attempts.
           </p>
         </div>
-        <Button
-          asChild
-          size="lg"
-          className="shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all font-semibold"
+
+        <Link
+          href="/dashboard/interview/create"
+          className="btn-tactile-primary button-press-motion inline-flex h-8 w-fit items-center gap-1.5 rounded-[8px] ps-2.5 pe-3 text-[13px] font-medium whitespace-nowrap"
         >
-          <Link href="/dashboard/interview/create">
-            <Plus className="mr-2 h-5 w-5" />
-            New Interview
-          </Link>
-        </Button>
+          <Plus className="size-3.5" strokeWidth={2} />
+          New interview
+        </Link>
       </div>
 
       <HistoryStats
@@ -69,18 +65,10 @@ export default async function InterviewPage() {
         averageScore={interviewStats.averageScore}
       />
 
-      <Tabs defaultValue="interviews" className="space-y-5">
-        <TabsList>
-          <TabsTrigger value="interviews">Interviews</TabsTrigger>
-          <TabsTrigger value="system-design">System Design</TabsTrigger>
-        </TabsList>
-        <TabsContent value="interviews">
-          <InterviewList initialData={initialData} />
-        </TabsContent>
-        <TabsContent value="system-design">
-          <SystemDesignHistoryList initialData={initialAttempts} />
-        </TabsContent>
-      </Tabs>
+      <HistoryWorkspace
+        initialInterviews={initialData}
+        initialAttempts={initialAttempts}
+      />
     </div>
   );
 }

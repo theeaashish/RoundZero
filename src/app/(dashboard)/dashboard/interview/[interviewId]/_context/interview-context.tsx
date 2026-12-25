@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import {
   createContext,
@@ -18,6 +18,11 @@ import {
   parseStreamEvent,
   STREAM_EVENT,
 } from "@/lib/interview-stream-protocol";
+import {
+  requestInterviewMicrophone,
+  stopStreamTracks,
+} from "@/lib/live-stt-utils";
+import { describeMicError } from "@/lib/mic-errors";
 import { orpc } from "@/lib/orpc-client";
 import { readSseStream } from "@/lib/sse";
 import type { INTERVIEW_STATUS } from "@/server/routers/interview/schemas";
@@ -25,6 +30,7 @@ import { useInterviewMedia } from "../_hooks/use-interview-media";
 import type { InterviewData, Message } from "./types";
 
 type InterviewStatus = keyof typeof INTERVIEW_STATUS;
+type JoinPhase = "idle" | "requesting" | "joining" | "joined";
 
 interface SendMessageOptions {
   codeSnippet?: string;
@@ -43,7 +49,9 @@ export interface InterviewContextType {
   interview: InterviewData | null | undefined;
   isLoading: boolean;
   isEnding: boolean;
-  startInterview: () => Promise<void>;
+  joinPhase: JoinPhase;
+  joinError: string | null;
+  joinInterview: () => Promise<void>;
   sendMessage: (text: string, options?: SendMessageOptions) => Promise<boolean>;
   endInterview: (durationSec: number) => Promise<void>;
   connectSTT: () => Promise<void>;
@@ -67,6 +75,7 @@ export const InterviewContextProvider = ({
 }: InterviewContextProviderProps) => {
   const params = useParams();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const paramInterviewId = params?.interviewId;
   const interviewId =
     propInterviewId ||
@@ -76,9 +85,13 @@ export const InterviewContextProvider = ({
   const [messages, setMessages] = useState<Message[]>([]);
   const [isResponding, setIsResponding] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [joinPhase, setJoinPhase] = useState<JoinPhase>("idle");
+  const [joinError, setJoinError] = useState<string | null>(null);
 
-  const isStartingRef = useRef(false);
+  const joinAttemptRef = useRef<AbortController | null>(null);
   const isEndingRef = useRef(false);
+  const turnSeqRef = useRef(0);
+  const pendingTranscriptDispatchRef = useRef(false);
   const activeTurnIdRef = useRef<string | null>(null);
   const activeUserTempIdRef = useRef<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -204,13 +217,19 @@ export const InterviewContextProvider = ({
     onUtteranceDispatched: (finalizedText) => {
       const trimmed = finalizedText.trim();
       if (
-        status === "IN_PROGRESS" &&
-        !isEndingRef.current &&
-        !isResponding &&
-        !isPlaying &&
-        trimmed.length > 2
+        status !== "IN_PROGRESS" ||
+        joinPhase !== "joined" ||
+        isEndingRef.current ||
+        trimmed.length <= 2
       ) {
+        return;
+      }
+
+      if (!isResponding && !isPlaying) {
+        pendingTranscriptDispatchRef.current = false;
         void sendMessage(trimmed);
+      } else {
+        pendingTranscriptDispatchRef.current = true;
       }
     },
   });
@@ -250,25 +269,12 @@ export const InterviewContextProvider = ({
   // Teardown on unmount
   useEffect(() => {
     return () => {
+      joinAttemptRef.current?.abort();
+      joinAttemptRef.current = null;
       void interruptActiveTurn();
       stopAllMedia();
     };
   }, [interruptActiveTurn, stopAllMedia]);
-
-  // Auto-connect STT when interview is in progress
-  useEffect(() => {
-    if (
-      !isHydrated ||
-      status !== "IN_PROGRESS" ||
-      connectionState !== "disconnected"
-    ) {
-      return;
-    }
-
-    void connectSTT().catch((sttError) => {
-      console.error("[Interview Context] Auto-connect STT failed:", sttError);
-    });
-  }, [isHydrated, status, connectionState, connectSTT]);
 
   // Unified streaming turn execution for both opening and subsequent turns
   const runStreamTurn = useCallback(
@@ -289,13 +295,18 @@ export const InterviewContextProvider = ({
       }
 
       // Make cancellation durable before the next turn can claim ownership.
+      const turnSeq = ++turnSeqRef.current;
       await interruptActiveTurn();
+      if (turnSeqRef.current !== turnSeq || isEndingRef.current) {
+        return false;
+      }
 
       void prepareAudio().catch((error) => {
         console.warn("[Interview Context] Could not resume audio:", error);
       });
 
       const recoverableTranscript = trimmedContent;
+      pendingTranscriptDispatchRef.current = false;
       clearTranscript();
 
       const turnId = crypto.randomUUID();
@@ -524,28 +535,61 @@ export const InterviewContextProvider = ({
     ],
   );
 
-  // Start interview action
-  const startInterview = useCallback(async () => {
+  const joinInterview = useCallback(async () => {
     if (
       !interviewId ||
       !isHydrated ||
-      isStartingRef.current ||
-      status !== "SETUP"
+      joinAttemptRef.current ||
+      joinPhase === "joined" ||
+      (status !== "SETUP" && status !== "IN_PROGRESS")
     ) {
       return;
     }
 
-    isStartingRef.current = true;
-    void prepareAudio().catch((error) => {
-      console.warn("[Interview Context] Could not prewarm audio:", error);
-    });
+    const controller = new AbortController();
+    joinAttemptRef.current = controller;
+    const { signal } = controller;
+    let microphone: MediaStream | undefined;
+    let checkingMic = true;
+    const stopPendingMic = () => {
+      if (microphone) {
+        stopStreamTracks(microphone);
+        microphone = undefined;
+      }
+    };
+    signal.addEventListener("abort", stopPendingMic, { once: true });
+    setJoinError(null);
+    setJoinPhase("requesting");
 
     try {
-      const response = await startInterviewMutation({ interviewId });
-      const assistantMessage = response.assistantMessage;
+      const micRequest = requestInterviewMicrophone();
+      void prepareAudio().catch((error) => {
+        if (!signal.aborted) {
+          console.warn("[Interview Context] Could not prewarm audio:", error);
+        }
+      });
+      microphone = await micRequest;
+      if (signal.aborted) return;
 
-      setStatus(response.status as InterviewStatus);
+      checkingMic = false;
+      setJoinPhase("joining");
+      const response =
+        status === "SETUP"
+          ? await startInterviewMutation({ interviewId })
+          : null;
+      if (signal.aborted) return;
+      if (response && response.status !== "IN_PROGRESS") {
+        setStatus(response.status);
+        setJoinError("Could not start the interview. Try again.");
+        return;
+      }
 
+      setStatus("IN_PROGRESS");
+      setJoinPhase("joined");
+      void connectSTT(microphone);
+      microphone = undefined;
+
+      const assistantMessage = response?.assistantMessage;
       if (assistantMessage) {
         setMessages((prev) => {
           if (prev.some((m) => m.id === assistantMessage.id)) return prev;
@@ -566,26 +610,33 @@ export const InterviewContextProvider = ({
         if (assistantMessage.audioUrl) {
           playAudio(assistantMessage.audioUrl);
         }
-      } else {
-        // Fast streaming opening turn with TTFT < 500ms
+      } else if (status === "SETUP" || messages.length === 0) {
         await runStreamTurn({ isOpening: true });
       }
-
-      if (response.status === "IN_PROGRESS") {
-        void connectSTT().catch((sttError) => {
-          console.error("[Interview Context] STT connection failed:", sttError);
-        });
-      }
     } catch (error) {
-      console.error("[Interview Context] Failed to start:", error);
-      toast.error("Failed to start interview");
+      if (signal.aborted) return;
+      if (!checkingMic) {
+        console.error("[Interview Context] Failed to start:", error);
+      }
+      setJoinError(
+        checkingMic
+          ? describeMicError(error)
+          : "Could not start the interview. Check your connection and try again.",
+      );
     } finally {
-      isStartingRef.current = false;
+      signal.removeEventListener("abort", stopPendingMic);
+      stopPendingMic();
+      if (joinAttemptRef.current === controller) {
+        joinAttemptRef.current = null;
+        setJoinPhase((phase) => (phase === "joined" ? phase : "idle"));
+      }
     }
   }, [
     interviewId,
     isHydrated,
     status,
+    joinPhase,
+    messages.length,
     startInterviewMutation,
     runStreamTurn,
     connectSTT,
@@ -605,6 +656,36 @@ export const InterviewContextProvider = ({
     [interviewId, status, runStreamTurn],
   );
 
+  // Flush a candidate turn queued while the AI was speaking or responding.
+  useEffect(() => {
+    if (
+      !pendingTranscriptDispatchRef.current ||
+      status !== "IN_PROGRESS" ||
+      joinPhase !== "joined" ||
+      isEndingRef.current ||
+      isResponding ||
+      isPlaying
+    ) {
+      return;
+    }
+
+    pendingTranscriptDispatchRef.current = false;
+    const queued = transcript.trim();
+    if (queued.length > 2) {
+      void sendMessage(queued);
+    } else if (queued) {
+      clearTranscript();
+    }
+  }, [
+    status,
+    joinPhase,
+    isResponding,
+    isPlaying,
+    transcript,
+    sendMessage,
+    clearTranscript,
+  ]);
+
   // End interview action
   const endInterview = useCallback(
     async (durationSec: number) => {
@@ -622,8 +703,18 @@ export const InterviewContextProvider = ({
         setStatus("COMPLETED");
         await endInterviewMutation({ interviewId, durationSec });
 
+        for (const procedures of [
+          orpc.interview,
+          orpc.analytics,
+          orpc.billing,
+        ]) {
+          void queryClient.invalidateQueries({
+            queryKey: procedures.key(),
+            refetchType: "none",
+          });
+        }
         router.push(`/dashboard/interview/${interviewId}/report`);
-        toast.success("Interview completed! Generating report...");
+        toast.success("Interview completed");
       } catch (error) {
         setStatus(previousStatus);
         console.error("[Interview Context] End error:", error);
@@ -641,6 +732,7 @@ export const InterviewContextProvider = ({
       interruptActiveTurn,
       stopAllMedia,
       endInterviewMutation,
+      queryClient,
       router,
       connectSTT,
     ],
@@ -658,7 +750,9 @@ export const InterviewContextProvider = ({
     interview: interviewDataResult?.interview,
     isLoading: isLoading || !isHydrated,
     isEnding,
-    startInterview,
+    joinPhase,
+    joinError,
+    joinInterview,
     sendMessage,
     endInterview,
     connectSTT,

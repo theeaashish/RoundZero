@@ -2,8 +2,9 @@
 
 import { Pause, Play, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+
+let activeAudioCleanup: (() => void) | null = null;
 
 interface AudioPlayButtonProps {
   audioUrl: string | null;
@@ -15,36 +16,57 @@ interface AudioPlayButtonProps {
 export function AudioPlayButton({
   audioUrl,
   size = "md",
-  variant = "ghost",
   className,
 }: AudioPlayButtonProps) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [progress, setProgress] = useState(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const progressIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const loadedSrcRef = useRef<string | null>(null);
+  const stopSelfRef = useRef<() => void>(() => {});
 
   const sizeClasses = {
-    sm: "h-7 w-7",
-    md: "h-9 w-9",
-    lg: "h-11 w-11",
+    sm: "size-7",
+    md: "size-9",
+    lg: "size-11",
   };
 
   const iconSizes = {
-    sm: "h-3.5 w-3.5",
-    md: "h-4 w-4",
-    lg: "h-5 w-5",
+    sm: "size-3.5",
+    md: "size-4",
+    lg: "size-5",
   };
 
-  const cleanup = useCallback(() => {
-    if (progressIntervalRef.current) {
-      clearInterval(progressIntervalRef.current);
-      progressIntervalRef.current = null;
-    }
+  const detachHandlers = useCallback((audio: HTMLAudioElement) => {
+    audio.oncanplaythrough = null;
+    audio.onplay = null;
+    audio.ontimeupdate = null;
+    audio.onended = null;
+    audio.onerror = null;
+    audio.onpause = null;
+  }, []);
+
+  const resetUi = useCallback(() => {
     setProgress(0);
     setIsPlaying(false);
     setIsLoading(false);
   }, []);
+
+  const stopSelf = useCallback(() => {
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+    if (activeAudioCleanup === stopSelfRef.current) {
+      activeAudioCleanup = null;
+    }
+    resetUi();
+  }, [resetUi]);
+
+  useEffect(() => {
+    stopSelfRef.current = stopSelf;
+  }, [stopSelf]);
 
   const togglePlay = useCallback(() => {
     if (!audioUrl) return;
@@ -57,80 +79,112 @@ export function AudioPlayButton({
 
     if (isPlaying) {
       audio.pause();
-      cleanup();
+      setIsPlaying(false);
+      setIsLoading(false);
+      if (activeAudioCleanup === stopSelfRef.current) {
+        activeAudioCleanup = null;
+      }
       return;
     }
 
-    setIsLoading(true);
-    audio.src = audioUrl;
+    if (activeAudioCleanup && activeAudioCleanup !== stopSelfRef.current) {
+      activeAudioCleanup();
+    }
+    activeAudioCleanup = stopSelfRef.current;
 
-    audio.oncanplaythrough = () => {
-      setIsLoading(false);
-      audio.play().catch(() => cleanup());
+    const handleEnded = () => {
+      if (activeAudioCleanup === stopSelfRef.current) {
+        activeAudioCleanup = null;
+      }
+      resetUi();
     };
 
     audio.onplay = () => {
+      setIsLoading(false);
       setIsPlaying(true);
-      // Update progress
-      progressIntervalRef.current = setInterval(() => {
-        if (audio.duration) {
-          setProgress((audio.currentTime / audio.duration) * 100);
-        }
-      }, 100);
     };
-
-    audio.onended = cleanup;
-    audio.onerror = cleanup;
-    audio.onpause = () => {
-      if (progressIntervalRef.current) {
-        clearInterval(progressIntervalRef.current);
+    audio.ontimeupdate = () => {
+      if (audio.duration && Number.isFinite(audio.duration)) {
+        setProgress((audio.currentTime / audio.duration) * 100);
       }
     };
+    audio.onpause = () => {
+      setIsPlaying(false);
+      setIsLoading(false);
+      if (activeAudioCleanup === stopSelfRef.current) {
+        activeAudioCleanup = null;
+      }
+    };
+    audio.onended = handleEnded;
+    audio.onerror = handleEnded;
 
-    audio.load();
-  }, [audioUrl, isPlaying, cleanup]);
+    if (loadedSrcRef.current !== audioUrl) {
+      setIsLoading(true);
+      loadedSrcRef.current = audioUrl;
+      audio.src = audioUrl;
+      audio.oncanplaythrough = () => {
+        audio.oncanplaythrough = null;
+        setIsLoading(false);
+        void audio.play().catch(handleEnded);
+      };
+      audio.load();
+    } else {
+      void audio.play().catch(handleEnded);
+    }
+  }, [audioUrl, isPlaying, resetUi]);
 
-  // Cleanup on unmount or when audioUrl changes to avoid stale state
   useEffect(() => {
     return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
+      const audio = audioRef.current;
+      if (audio) {
+        detachHandlers(audio);
+        audio.pause();
+        audio.src = "";
         audioRef.current = null;
       }
-      cleanup();
+      loadedSrcRef.current = null;
+      if (activeAudioCleanup === stopSelfRef.current) {
+        activeAudioCleanup = null;
+      }
     };
-  }, [audioUrl, cleanup]);
+  }, [detachHandlers]);
 
   if (!audioUrl) {
     return (
-      <Button
-        variant="ghost"
-        size="icon"
+      <button
+        type="button"
         disabled
-        className={cn(sizeClasses[size], "opacity-50", className)}
+        aria-label="No audio available"
+        className={cn(
+          sizeClasses[size],
+          "inline-flex shrink-0 items-center justify-center rounded-full text-muted-foreground/40",
+          className,
+        )}
       >
-        <Volume2 className={cn(iconSizes[size], "text-muted-foreground")} />
-      </Button>
+        <Volume2 className={iconSizes[size]} />
+      </button>
     );
   }
 
   return (
-    <Button
-      variant={variant}
-      size="icon"
+    <button
+      type="button"
       onClick={togglePlay}
+      aria-label={isPlaying ? "Pause audio" : "Play audio"}
       className={cn(
         sizeClasses[size],
-        "relative overflow-hidden transition-all duration-200",
-        isPlaying && "bg-primary/10 text-primary",
+        "button-press-motion relative inline-flex shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        isPlaying
+          ? "bg-primary/10 text-primary"
+          : "bg-background text-foreground shadow-[var(--surface-ring)] hover:bg-muted",
         className,
       )}
     >
-      {/* Progress ring */}
-      {isPlaying && (
+      {isPlaying ? (
         <svg
-          className="absolute inset-0 w-full h-full -rotate-90"
+          className="absolute inset-0 size-full -rotate-90"
           viewBox="0 0 36 36"
+          aria-hidden="true"
         >
           <circle
             cx="18"
@@ -145,15 +199,14 @@ export function AudioPlayButton({
             cy="18"
             r="16"
             fill="none"
-            className="stroke-primary transition-all duration-100"
+            className="stroke-primary transition-[stroke-dasharray] duration-100"
             strokeWidth="2"
             strokeDasharray={`${progress} 100`}
             strokeLinecap="round"
           />
         </svg>
-      )}
+      ) : null}
 
-      {/* Icon */}
       <span className="relative z-10">
         {isLoading ? (
           <span
@@ -165,9 +218,11 @@ export function AudioPlayButton({
         ) : isPlaying ? (
           <Pause className={cn(iconSizes[size], "fill-current")} />
         ) : (
-          <Play className={cn(iconSizes[size], "fill-current")} />
+          <Play
+            className={cn(iconSizes[size], "translate-x-[0.5px] fill-current")}
+          />
         )}
       </span>
-    </Button>
+    </button>
   );
 }

@@ -1,19 +1,20 @@
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { CopyPlus, Loader2, Search, Terminal } from "lucide-react";
+import { Loader2, MessageSquare, Plus, Search } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useState } from "react";
+import { DashboardQueryError } from "@/components/dashboard-query-error";
+import { DashboardRowsSkeleton } from "@/components/dashboard-rows-skeleton";
+import { useDebounce } from "@/hooks/use-debounce";
 import { orpc } from "@/lib/orpc-client";
+import { cn } from "@/lib/utils";
 import type {
   InterviewItem,
   InterviewStatus,
 } from "@/server/routers/interview/schemas";
-import { InterviewCard } from "./interview-card";
 import { InterviewFilterBar } from "./interview-filter-bar";
+import { InterviewRow } from "./interview-row";
 
 const ITEMS_PER_PAGE = 12;
 
@@ -29,210 +30,215 @@ export function InterviewList({ initialData }: InterviewListProps) {
     "ALL",
   );
   const [search, setSearch] = useState("");
-  const [sortBy, setSortBy] = useState<"LATEST" | "SCORE_DESC">("LATEST");
-
-  // Memoize options so they only change when relevant deps change
-  const infiniteOptions = useMemo(
-    () =>
-      orpc.interview.list.infiniteOptions({
-        input: (pageParam) => ({
-          limit: ITEMS_PER_PAGE,
-          offset: pageParam ?? 0,
-          status: statusFilter === "ALL" ? undefined : statusFilter,
-        }),
-        initialPageParam: 0,
-        getNextPageParam: (lastPage, allPages) => {
-          const currentCount = allPages.length * ITEMS_PER_PAGE;
-          return currentCount < lastPage.total ? currentCount : undefined;
-        },
-      }),
-    [statusFilter],
-  );
-
+  const [sortBy, setSortBy] = useState<"latest" | "score">("latest");
+  const debouncedSearch = useDebounce(search.trim(), 300);
+  const isDefaultList =
+    statusFilter === "ALL" && !debouncedSearch && sortBy === "latest";
   const {
     data,
-    isLoading,
-    error,
+    isPending,
+    isLoadingError,
+    isFetching,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isFetchNextPageError,
     refetch,
-    isFetching,
   } = useInfiniteQuery({
-    ...infiniteOptions,
-    initialData:
-      statusFilter === "ALL"
-        ? {
-            pages: [initialData],
-            pageParams: [0],
-          }
-        : undefined, // Don't use initial data if filter changed
+    ...orpc.interview.list.infiniteOptions({
+      input: (offset) => ({
+        limit: ITEMS_PER_PAGE,
+        offset,
+        status: statusFilter === "ALL" ? undefined : statusFilter,
+        search: debouncedSearch || undefined,
+        sort: sortBy,
+      }),
+      initialPageParam: 0,
+      getNextPageParam: (lastPage, _pages, offset) => {
+        const nextOffset = offset + lastPage.interviews.length;
+        return lastPage.interviews.length > 0 && nextOffset < lastPage.total
+          ? nextOffset
+          : undefined;
+      },
+    }),
+    meta: { suppressErrorToast: true },
+    placeholderData: (previousData) => previousData,
+    initialData: isDefaultList
+      ? { pages: [initialData], pageParams: [0] }
+      : undefined,
   });
 
-  // Flatten for rendering and memoize
-  const interviews = useMemo(
-    () => data?.pages.flatMap((p) => p.interviews) ?? [],
-    [data],
-  );
-
-  const filteredInterviews = useMemo(() => {
-    const normalizedSearch = search.trim().toLowerCase();
-    const visible = normalizedSearch
-      ? interviews.filter((interview) =>
-          interview.jobTitle.toLowerCase().includes(normalizedSearch),
-        )
-      : interviews;
-
-    if (sortBy === "SCORE_DESC") {
-      return [...visible].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
-    }
-
-    return [...visible].sort((a, b) => {
-      const aVal =
-        a.startedAt instanceof Date ? a.startedAt.getTime() : a.startedAt;
-      const bVal =
-        b.startedAt instanceof Date ? b.startedAt.getTime() : b.startedAt;
-      return bVal > aVal ? 1 : bVal < aVal ? -1 : 0;
-    });
-  }, [interviews, search, sortBy]);
-
-  // Error UI
-  if (error) {
-    return (
-      <div className="flex h-100 flex-col items-center justify-center gap-4 text-center rounded-xl border border-dashed p-8 bg-muted/30">
-        <div className="p-4 rounded-full bg-red-500/10">
-          <Terminal className="h-8 w-8 text-red-500" />
-        </div>
-        <h3 className="text-xl font-semibold">Failed to load interviews</h3>
-        <p className="text-muted-foreground max-w-sm">
-          Something went wrong while fetching your interview history.
-        </p>
-        <div className="flex gap-2">
-          <Button onClick={() => refetch()} variant="outline">
-            Try Again
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  const interviews = data?.pages.flatMap((page) => page.interviews) ?? [];
+  const totalCount = data?.pages[0]?.total ?? 0;
+  const isFiltering = search.trim() !== debouncedSearch;
+  const hasFilters = Boolean(debouncedSearch) || statusFilter !== "ALL";
 
   return (
-    <div className="space-y-8">
-      {/* Filter Bar */}
-      <div className="space-y-4">
-        <InterviewFilterBar
-          currentStatus={statusFilter}
-          onStatusChange={setStatusFilter}
-        />
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative w-full sm:max-w-sm">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/70" />
-            <Input
+    <div className="space-y-4">
+      {/* Single-row toolbar */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <InterviewFilterBar
+            currentStatus={statusFilter}
+            onStatusChange={setStatusFilter}
+          />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1 lg:w-56 lg:flex-none">
+            <Search
+              className="pointer-events-none absolute top-1/2 start-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+              strokeWidth={1.75}
+            />
+            <input
+              type="search"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by role or job title"
-              className="pl-9"
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search by role"
+              maxLength={200}
+              aria-label="Search interviews by role"
+              className="h-8.5 w-full rounded-[9px] border border-black/[0.09] bg-card ps-8 pe-3 text-[12.5px] text-foreground placeholder:text-muted-foreground focus:border-foreground/35 focus:outline-none dark:border-white/[0.1]"
             />
           </div>
-          <div className="flex items-center gap-2">
-            <Button
+
+          <fieldset className="m-0 inline-flex h-8.5 shrink-0 items-center gap-0.5 rounded-[9px] border-0 bg-[#f4f4f2] p-0.5 dark:bg-[#161616]">
+            <legend className="sr-only">Sort order</legend>
+            <button
               type="button"
-              size="sm"
-              variant={sortBy === "LATEST" ? "default" : "outline"}
-              onClick={() => setSortBy("LATEST")}
+              onClick={() => setSortBy("latest")}
+              aria-pressed={sortBy === "latest"}
+              className={cn(
+                "h-full cursor-pointer rounded-[7px] px-2.5 text-[12px] font-medium transition-colors",
+                sortBy === "latest"
+                  ? "bg-white text-foreground shadow-[0_0_0_1px_oklch(0_0_0/0.06)] dark:bg-[#252525] dark:text-white dark:shadow-[0_0_0_1px_oklch(1_0_0/0.08)]"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
             >
               Latest
-            </Button>
-            <Button
+            </button>
+            <button
               type="button"
-              size="sm"
-              variant={sortBy === "SCORE_DESC" ? "default" : "outline"}
-              onClick={() => setSortBy("SCORE_DESC")}
+              onClick={() => setSortBy("score")}
+              aria-pressed={sortBy === "score"}
+              className={cn(
+                "h-full cursor-pointer rounded-[7px] px-2.5 text-[12px] font-medium transition-colors",
+                sortBy === "score"
+                  ? "bg-white text-foreground shadow-[0_0_0_1px_oklch(0_0_0/0.06)] dark:bg-[#252525] dark:text-white dark:shadow-[0_0_0_1px_oklch(1_0_0/0.08)]"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
             >
-              Score High-Low
-            </Button>
-          </div>
+              Top score
+            </button>
+          </fieldset>
         </div>
       </div>
 
-      {/* Grid or Empty State */}
-      {filteredInterviews.length === 0 && !isLoading ? (
-        <div className="flex h-[450px] flex-col items-center justify-center gap-6 text-center rounded-2xl border border-dashed p-8 bg-muted/20 animate-in fade-in zoom-in-95 duration-500">
-          <div className="p-6 rounded-full bg-primary/10 ring-8 ring-primary/5">
-            <CopyPlus className="h-10 w-10 text-primary" />
-          </div>
-          <div className="space-y-2">
-            <h3 className="text-2xl font-bold tracking-tight">
-              No interviews found
-            </h3>
-            <p className="text-muted-foreground max-w-md mx-auto">
-              {search
-                ? `No interviews match "${search}". Try a different keyword.`
-                : statusFilter !== "ALL"
-                  ? `You don't have any ${statusFilter
-                      .toLowerCase()
-                      .replace("_", " ")} interviews.`
-                  : "You haven't started any interviews yet. Start your first session to get AI-powered feedback."}
-            </p>
-          </div>
-          {statusFilter === "ALL" && (
-            <Button
-              asChild
-              size="lg"
-              className="mt-2 font-semibold shadow-xl shadow-primary/10"
+      {/* Content surface */}
+      {isPending && interviews.length === 0 ? (
+        <div className="overflow-hidden rounded-[16px] border border-border/80 bg-card">
+          <DashboardRowsSkeleton label="Loading interviews…" />
+        </div>
+      ) : isLoadingError ? (
+        <DashboardQueryError
+          title="Could not load interviews"
+          onRetry={() => refetch()}
+          retrying={isFetching}
+        />
+      ) : interviews.length === 0 && !isFiltering ? (
+        <div className="flex flex-col items-center justify-center rounded-[16px] border border-border/80 bg-card px-6 py-16 text-center">
+          <span className="inline-flex size-10 items-center justify-center rounded-[10px] bg-[#f4f4f2] text-muted-foreground dark:bg-[#1a1a1a]">
+            <MessageSquare className="size-4.5" strokeWidth={1.65} />
+          </span>
+          <h3 className="mt-3 text-[14.5px] font-medium text-foreground">
+            {hasFilters ? "No matching interviews" : "No interviews yet"}
+          </h3>
+          <p className="mt-1 max-w-[36ch] text-[12.5px] text-muted-foreground">
+            {debouncedSearch
+              ? `No roles match “${debouncedSearch}”.`
+              : hasFilters
+                ? "No interviews match this status."
+                : "Start a mock interview to build your score history."}
+          </p>
+          {hasFilters ? (
+            <button
+              type="button"
+              className="btn-tactile-outline button-press-motion mt-4 h-8 cursor-pointer rounded-[8px] px-3 text-[12.5px] font-medium"
+              onClick={() => {
+                setSearch("");
+                setStatusFilter("ALL");
+              }}
             >
-              <Link href="/dashboard/interview/create">
-                Start New Interview
-              </Link>
-            </Button>
+              Clear filters
+            </button>
+          ) : (
+            <Link
+              href="/dashboard/interview/create"
+              className="btn-tactile-primary button-press-motion mt-4 inline-flex h-8 items-center gap-1.5 rounded-[8px] ps-2.5 pe-3 text-[12.5px] font-medium"
+            >
+              <Plus className="size-3.5" strokeWidth={2} />
+              New interview
+            </Link>
           )}
         </div>
-      ) : isLoading ? (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-[280px] rounded-2xl w-full" />
-          ))}
-        </div>
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredInterviews.map((interview) => (
-            <InterviewCard key={interview.id} interview={interview} />
-          ))}
-        </div>
-      )}
-
-      {/* Load More */}
-      {hasNextPage && (
-        <div className="flex justify-center pt-8">
-          <Button
-            aria-label="Load more interviews"
-            variant="outline"
-            size="lg"
-            onClick={() => fetchNextPage()}
-            disabled={isFetchingNextPage}
-            className="w-full sm:w-auto min-w-[200px] border-border/40 hover:bg-muted/50 transition-colors"
-          >
-            {isFetchingNextPage ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Loading...
-              </>
-            ) : (
-              "Load More"
-            )}
-          </Button>
-        </div>
-      )}
-
-      {/* Optional indicator if background fetching is happening */}
-      {isFetching && !isLoading && !isFetchingNextPage && (
-        <div className="fixed bottom-8 right-8 animate-in fade-in slide-in-from-bottom-4">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-background border border-border/40 shadow-2xl">
-            <Loader2 className="h-3 w-3 animate-spin text-primary" />
-            <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              Syncing...
-            </span>
+        <div
+          aria-busy={isFiltering || isFetching}
+          className={cn(
+            "overflow-hidden rounded-[16px] border border-border/80 bg-card transition-opacity duration-150",
+            (isFiltering || (isFetching && !isFetchingNextPage)) &&
+              "opacity-70",
+          )}
+        >
+          <div className="hidden grid-cols-[minmax(0,1.8fr)_112px_72px_88px] items-center gap-4 border-b border-border/60 px-5 py-2.5 text-[12px] font-medium text-muted-foreground lg:grid">
+            <span>Session</span>
+            <span>Status</span>
+            <span className="text-end">Score</span>
+            <span className="text-end">Action</span>
           </div>
+
+          <div className="divide-y divide-border/60">
+            {interviews.map((interview) => (
+              <InterviewRow key={interview.id} interview={interview} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Quiet pagination footer */}
+      {interviews.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <span className="text-[12px] tabular-nums text-muted-foreground">
+            Showing {interviews.length} of {totalCount}{" "}
+            {totalCount === 1 ? "session" : "sessions"}
+          </span>
+
+          {isFetchNextPageError && (
+            <output className="block text-[12px] text-muted-foreground">
+              Could not load more interviews.
+            </output>
+          )}
+          {hasNextPage && (
+            <button
+              type="button"
+              onClick={() => fetchNextPage()}
+              disabled={isFetchingNextPage}
+              className="btn-tactile-outline button-press-motion inline-flex h-8 cursor-pointer items-center gap-2 rounded-[8px] px-3.5 text-[12.5px] font-medium disabled:cursor-not-allowed"
+            >
+              {isFetchingNextPage ? (
+                <>
+                  <Loader2
+                    className="size-3.5 motion-safe:animate-spin"
+                    strokeWidth={2}
+                  />
+                  Loading...
+                </>
+              ) : isFetchNextPageError ? (
+                "Try again"
+              ) : (
+                "Load more"
+              )}
+            </button>
+          )}
         </div>
       )}
     </div>

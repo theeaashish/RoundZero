@@ -3,8 +3,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DeepgramSession } from "@/lib/live-stt/deepgram-session";
 import { UtteranceAssembler } from "@/lib/live-stt/utterance-assembler";
-import { assertMicAvailable, sleep } from "@/lib/live-stt-utils";
+import { stopStreamTracks } from "@/lib/live-stt-utils";
 import { isMicError } from "@/lib/mic-errors";
+
+function sleepAbortable(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
 
 export type ConnectionState =
   | "disconnected"
@@ -25,7 +40,7 @@ export interface LiveSTTOptions {
 export interface LiveSTTState {
   connectionState: ConnectionState;
   isRecording: boolean;
-  connect: () => Promise<void>;
+  connect: (stream?: MediaStream) => Promise<void>;
   disconnect: () => void;
   finalizeCurrentUtterance: () => string;
   pauseMic: () => void;
@@ -57,6 +72,7 @@ export const useLiveSTT = (options: LiveSTTOptions = {}): LiveSTTState => {
   const reconnectAttemptsRef = useRef(0);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const connectAttemptRef = useRef<Promise<void> | null>(null);
+  const connectionAbortRef = useRef<AbortController | null>(null);
   // Forward reference: scheduleReconnect must trigger connect() which is
   // declared later. This is the only intentional indirection left.
   const connectRef = useRef<() => Promise<void>>(async () => {});
@@ -108,105 +124,117 @@ export const useLiveSTT = (options: LiveSTTOptions = {}): LiveSTTState => {
     }
   }, [finalizeCurrentUtterance, disposeActiveSession, scheduleReconnect]);
 
-  const establishSession = useCallback(async () => {
-    userDisconnectRequestedRef.current = false;
-    assertMicAvailable();
-    setConnectionState("connecting");
+  const establishSession = useCallback(
+    async (signal: AbortSignal, stream?: MediaStream) => {
+      userDisconnectRequestedRef.current = false;
+      setConnectionState("connecting");
 
-    const assembler = new UtteranceAssembler(
-      optionsRef.current.utteranceTimeoutMs ?? DEFAULT_DEADMAN_TIMEOUT_MS,
-      {
-        onSpeechStart: () => optionsRef.current.onSpeechStarted?.(),
-        onInterim: (text) => optionsRef.current.onInterimTranscript?.(text),
-        onFinal: (text) => optionsRef.current.onFinalTranscript?.(text),
-        onEnd: (text) => optionsRef.current.onUtteranceEnd?.(text),
-      },
-    );
+      const assembler = new UtteranceAssembler(
+        optionsRef.current.utteranceTimeoutMs ?? DEFAULT_DEADMAN_TIMEOUT_MS,
+        {
+          onSpeechStart: () => optionsRef.current.onSpeechStarted?.(),
+          onInterim: (text) => optionsRef.current.onInterimTranscript?.(text),
+          onFinal: (text) => optionsRef.current.onFinalTranscript?.(text),
+          onEnd: (text) => optionsRef.current.onUtteranceEnd?.(text),
+        },
+      );
 
-    let session: DeepgramSession;
-    try {
-      session = await DeepgramSession.connect({
-        keyterms: optionsRef.current.keyterms,
-        assembler,
-        handlers: { onUnexpectedClose: handleUnexpectedClose },
-      });
-    } catch (error) {
-      assembler.dispose();
-      if (userDisconnectRequestedRef.current) {
-        setConnectionState("disconnected");
-      } else if (hasEverConnectedRef.current && !isMicError(error)) {
-        scheduleReconnect();
-      } else {
-        setConnectionState("failed");
-      }
-      throw error;
-    }
-
-    // A disconnect raced the handshake — throw the fresh session away.
-    if (userDisconnectRequestedRef.current) {
-      session.dispose();
-      setConnectionState("disconnected");
-      return;
-    }
-
-    sessionRef.current = session;
-    assemblerRef.current = assembler;
-    isRecordingRef.current = true;
-    hasEverConnectedRef.current = true;
-    reconnectAttemptsRef.current = 0;
-    setConnectionState("connected");
-    setIsRecording(true);
-  }, [handleUnexpectedClose, scheduleReconnect]);
-
-  const connect = useCallback(async () => {
-    if (connectAttemptRef.current) {
-      return connectAttemptRef.current;
-    }
-    if (sessionRef.current) return;
-
-    let attempt: Promise<void> | null = null;
-    attempt = (async () => {
+      let session: DeepgramSession;
       try {
-        await establishSession();
+        session = await DeepgramSession.connect({
+          signal,
+          stream,
+          keyterms: optionsRef.current.keyterms,
+          assembler,
+          handlers: { onUnexpectedClose: handleUnexpectedClose },
+        });
       } catch (error) {
-        // Established sessions already have the backoff reconnect cycle; this
-        // single retry only rescues cold-start flakiness on first connect.
-        // Mic problems are permanent — retrying would just re-prompt.
-        if (
-          hasEverConnectedRef.current ||
-          isMicError(error) ||
-          userDisconnectRequestedRef.current
-        ) {
-          throw error;
-        }
-
-        console.warn(
-          "[LiveSTT] First connect attempt failed, retrying once:",
-          error,
-        );
-        await sleep(TRANSIENT_RETRY_DELAY_MS);
-
-        if (
-          sessionRef.current ||
-          userDisconnectRequestedRef.current ||
-          connectAttemptRef.current !== attempt
-        ) {
+        assembler.dispose();
+        if (userDisconnectRequestedRef.current) {
+          setConnectionState("disconnected");
           return;
         }
-
-        await establishSession();
+        if (hasEverConnectedRef.current && !isMicError(error)) {
+          scheduleReconnect();
+          return;
+        }
+        setConnectionState("failed");
+        throw error;
       }
-    })();
 
-    connectAttemptRef.current = attempt;
-    try {
-      await attempt;
-    } finally {
-      if (connectAttemptRef.current === attempt) {
-        connectAttemptRef.current = null;
+      // A disconnect raced the handshake — throw the fresh session away.
+      if (userDisconnectRequestedRef.current) {
+        session.dispose();
+        setConnectionState("disconnected");
+        return;
       }
-    }
-  }, [establishSession]);
+
+      sessionRef.current = session;
+      assemblerRef.current = assembler;
+      isRecordingRef.current = true;
+      hasEverConnectedRef.current = true;
+      reconnectAttemptsRef.current = 0;
+      setConnectionState("connected");
+      setIsRecording(true);
+    },
+    [handleUnexpectedClose, scheduleReconnect],
+  );
+
+  const connect = useCallback(
+    async (stream?: MediaStream) => {
+      if (connectAttemptRef.current || sessionRef.current) {
+        if (stream) stopStreamTracks(stream);
+        return connectAttemptRef.current ?? undefined;
+      }
+
+      const controller = new AbortController();
+      connectionAbortRef.current = controller;
+      let attempt: Promise<void> | null = null;
+      attempt = (async () => {
+        try {
+          await establishSession(controller.signal, stream);
+        } catch (error) {
+          // Established sessions already have the backoff reconnect cycle; this
+          // single retry only rescues cold-start flakiness on first connect.
+          // Mic problems are permanent — retrying would just re-prompt.
+          if (
+            hasEverConnectedRef.current ||
+            isMicError(error) ||
+            userDisconnectRequestedRef.current
+          ) {
+            throw error;
+          }
+
+          console.warn(
+            "[LiveSTT] First connect attempt failed, retrying once:",
+            error,
+          );
+          await sleepAbortable(TRANSIENT_RETRY_DELAY_MS, controller.signal);
+
+          if (
+            sessionRef.current ||
+            userDisconnectRequestedRef.current ||
+            connectAttemptRef.current !== attempt
+          ) {
+            return;
+          }
+
+          await establishSession(controller.signal);
+        }
+      })();
+
+      connectAttemptRef.current = attempt;
+      try {
+        await attempt;
+      } finally {
+        if (connectAttemptRef.current === attempt) {
+          connectAttemptRef.current = null;
+          connectionAbortRef.current = null;
+        }
+      }
+    },
+    [establishSession],
+  );
 
   useEffect(() => {
     connectRef.current = connect;
@@ -214,6 +242,10 @@ export const useLiveSTT = (options: LiveSTTOptions = {}): LiveSTTState => {
 
   const disconnect = useCallback(() => {
     userDisconnectRequestedRef.current = true;
+    reconnectAttemptsRef.current = 0;
+    connectionAbortRef.current?.abort();
+    connectionAbortRef.current = null;
+    connectAttemptRef.current = null;
     disposeActiveSession();
     setConnectionState("disconnected");
   }, [disposeActiveSession]);
@@ -237,6 +269,7 @@ export const useLiveSTT = (options: LiveSTTOptions = {}): LiveSTTState => {
       // Flag any in-flight connect attempt so it discards its fresh session
       // instead of adopting it after unmount.
       userDisconnectRequestedRef.current = true;
+      connectionAbortRef.current?.abort();
       disposeActiveSession();
     };
   }, [disposeActiveSession]);

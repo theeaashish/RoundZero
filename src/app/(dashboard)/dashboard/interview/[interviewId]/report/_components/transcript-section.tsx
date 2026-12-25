@@ -1,15 +1,8 @@
 "use client";
 
 import { format } from "date-fns";
-import { Bot, ChevronDown, ChevronUp, Clock, User } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import {
   Collapsible,
   CollapsibleContent,
@@ -31,192 +24,243 @@ interface Message {
 
 interface TranscriptSectionProps {
   messages: Message[];
+  focusMessage?: { messageId: string; seq: number } | null;
 }
 
 interface QAPair {
-  question: Message;
+  question: Message | null;
   answer: Message | null;
   index: number;
+  key: string;
 }
 
 function parseQAPairs(messages: Message[]): QAPair[] {
   const pairs: QAPair[] = [];
-  // Filter out system messages
   const conversationMessages = messages.filter((m) => m.role !== "system");
 
   for (let i = 0; i < conversationMessages.length; i++) {
     const msg = conversationMessages[i];
     if (msg.role === "assistant") {
-      // Look for the next user message
       const nextUserMsg = conversationMessages[i + 1];
       pairs.push({
         question: msg,
         answer: nextUserMsg?.role === "user" ? nextUserMsg : null,
         index: pairs.length,
+        key: msg.id,
       });
       if (nextUserMsg?.role === "user") {
-        i++; // Skip the user message since we paired it
+        i++;
       }
+    } else {
+      pairs.push({
+        question: null,
+        answer: msg,
+        index: pairs.length,
+        key: msg.id,
+      });
     }
   }
 
   return pairs;
 }
 
-function QAPairCard({ pair }: { pair: QAPair }) {
+function QAPairRow({
+  pair,
+  focusMessage,
+}: {
+  pair: QAPair;
+  focusMessage?: { messageId: string; seq: number } | null;
+}) {
   const [isOpen, setIsOpen] = useState(true);
+  const [lastFocusSeq, setLastFocusSeq] = useState<number | null>(null);
+
+  const isFocusedRow =
+    focusMessage != null &&
+    (pair.question?.id === focusMessage.messageId ||
+      pair.answer?.id === focusMessage.messageId);
+
+  if (focusMessage && isFocusedRow && lastFocusSeq !== focusMessage.seq) {
+    setLastFocusSeq(focusMessage.seq);
+    if (!isOpen) {
+      setIsOpen(true);
+    }
+  }
+
+  if (!pair.question && pair.answer) {
+    return (
+      <article
+        data-message-id={pair.answer.id}
+        className="py-5 first:pt-2 last:pb-2"
+      >
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-[12px] font-medium text-muted-foreground tabular-nums">
+            {pair.index + 1}
+          </span>
+
+          <div className="min-w-0 flex-1 rounded-[12px] bg-muted/50 px-4 py-3.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2 text-[12px]">
+                  <span className="font-medium text-foreground">You</span>
+                  <span className="text-muted-foreground tabular-nums">
+                    {format(new Date(pair.answer.createdAt), "h:mm a")}
+                  </span>
+                </div>
+                <p className="max-w-[78ch] text-[13.5px] leading-relaxed text-foreground/90">
+                  {pair.answer.content || (
+                    <span className="text-muted-foreground">
+                      No transcript captured.
+                    </span>
+                  )}
+                </p>
+                {pair.answer.codeSnippet ? (
+                  <CodeSnippet
+                    code={pair.answer.codeSnippet}
+                    language={pair.answer.language || "text"}
+                    className="mt-3"
+                  />
+                ) : null}
+              </div>
+              <AudioPlayButton
+                audioUrl={pair.answer.audioUrl}
+                size="sm"
+                className="shrink-0"
+              />
+            </div>
+          </div>
+        </div>
+      </article>
+    );
+  }
+
+  const question = pair.question;
+  if (!question) return null;
 
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-      <div
-        className={cn(
-          "group relative rounded-xl border transition-all duration-300",
-          "bg-linear-to-br from-card to-card/50",
-          "hover:shadow-lg hover:shadow-primary/5",
-          isOpen && "ring-1 ring-primary/10",
-        )}
+      <article
+        data-message-id={question.id}
+        className="py-5 first:pt-2 last:pb-2"
       >
-        {/* Question Number Badge */}
-        <div className="absolute -left-3 top-4 z-10">
-          <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground shadow-lg">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-[12px] font-medium text-muted-foreground tabular-nums">
             {pair.index + 1}
-          </div>
-        </div>
+          </span>
 
-        {/* AI Question */}
-        <div className="border-b border-border/50 p-4 pl-6">
-          <div className="flex items-start gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10">
-              <Bot className="h-4 w-4 text-emerald-500" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="text-xs font-medium text-emerald-500 uppercase tracking-wider">
-                  AI Question
-                </span>
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <Clock className="h-3 w-3" />
-                  {format(new Date(pair.question.createdAt), "h:mm a")}
+          <div className="min-w-0 flex-1 space-y-3">
+            {/* Question */}
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-2 text-[12px]">
+                  <span className="font-medium text-foreground">
+                    Interviewer
+                  </span>
+                  <span className="text-muted-foreground tabular-nums">
+                    {format(new Date(question.createdAt), "h:mm a")}
+                  </span>
                 </div>
-              </div>
-              <CollapsibleTrigger className="flex w-full items-start justify-between text-left">
-                <p
-                  className={cn(
-                    "text-sm text-foreground/90 leading-relaxed pr-2",
-                    !isOpen && "line-clamp-2",
-                  )}
-                >
-                  {pair.question.content}
-                </p>
-                <span className="shrink-0 ml-2 mt-0.5 text-muted-foreground">
-                  {isOpen ? (
-                    <ChevronUp className="h-4 w-4" />
-                  ) : (
-                    <ChevronDown className="h-4 w-4" />
-                  )}
-                </span>
-              </CollapsibleTrigger>
-            </div>
-            <AudioPlayButton
-              audioUrl={pair.question.audioUrl}
-              size="sm"
-              className="shrink-0"
-            />
-          </div>
-        </div>
-
-        {/* User Answer */}
-        <CollapsibleContent>
-          <div className="p-4 pl-6 bg-muted/30">
-            {pair.answer ? (
-              <div className="flex items-start gap-3">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-500/10">
-                  <User className="h-4 w-4 text-violet-500" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="text-xs font-medium text-violet-500 uppercase tracking-wider">
-                      Your Answer
-                    </span>
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Clock className="h-3 w-3" />
-                      {format(new Date(pair.answer.createdAt), "h:mm a")}
-                    </div>
-                  </div>
-                  <p className="text-sm text-foreground/90 leading-relaxed">
-                    {pair.answer.content || (
-                      <span className="italic text-muted-foreground">
-                        No response recorded
-                      </span>
+                <CollapsibleTrigger className="group flex w-full cursor-pointer items-start justify-between gap-2 rounded-[6px] text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  <p
+                    className={cn(
+                      "max-w-[78ch] text-[14px] leading-relaxed text-foreground",
+                      !isOpen && "line-clamp-2",
                     )}
+                  >
+                    {question.content}
                   </p>
-                  {pair.answer.codeSnippet ? (
-                    <CodeSnippet
-                      code={pair.answer.codeSnippet}
-                      language={pair.answer.language || "text"}
-                      className="mt-3"
-                    />
-                  ) : null}
-                </div>
-                <AudioPlayButton
-                  audioUrl={pair.answer.audioUrl}
-                  size="sm"
-                  className="shrink-0"
-                />
+                  <ChevronDown
+                    className={cn(
+                      "mt-1 size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-out",
+                      isOpen && "rotate-180",
+                    )}
+                  />
+                </CollapsibleTrigger>
               </div>
-            ) : (
-              <p className="text-sm text-muted-foreground italic pl-11">
-                Awaiting response...
-              </p>
-            )}
+              <AudioPlayButton
+                audioUrl={question.audioUrl}
+                size="sm"
+                className="shrink-0"
+              />
+            </div>
+
+            {/* Answer */}
+            <CollapsibleContent>
+              <div
+                data-message-id={pair.answer?.id}
+                className="rounded-[12px] bg-muted/50 px-4 py-3.5"
+              >
+                {pair.answer ? (
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2 text-[12px]">
+                        <span className="font-medium text-foreground">You</span>
+                        <span className="text-muted-foreground tabular-nums">
+                          {format(new Date(pair.answer.createdAt), "h:mm a")}
+                        </span>
+                      </div>
+                      <p className="max-w-[78ch] text-[13.5px] leading-relaxed text-foreground/90">
+                        {pair.answer.content || (
+                          <span className="text-muted-foreground">
+                            No transcript captured.
+                          </span>
+                        )}
+                      </p>
+                      {pair.answer.codeSnippet ? (
+                        <CodeSnippet
+                          code={pair.answer.codeSnippet}
+                          language={pair.answer.language || "text"}
+                          className="mt-3"
+                        />
+                      ) : null}
+                    </div>
+                    <AudioPlayButton
+                      audioUrl={pair.answer.audioUrl}
+                      size="sm"
+                      className="shrink-0"
+                    />
+                  </div>
+                ) : (
+                  <p className="text-[13px] text-muted-foreground">
+                    No answer recorded for this turn.
+                  </p>
+                )}
+              </div>
+            </CollapsibleContent>
           </div>
-        </CollapsibleContent>
-      </div>
+        </div>
+      </article>
     </Collapsible>
   );
 }
 
-export function TranscriptSection({ messages }: TranscriptSectionProps) {
+export function TranscriptSection({
+  messages,
+  focusMessage,
+}: TranscriptSectionProps) {
   const qaPairs = parseQAPairs(messages);
 
-  if (qaPairs.length === 0) {
-    return (
-      <Card className="border-border/50">
-        <CardHeader>
-          <CardTitle className="text-base font-semibold">
-            Interview Transcript
-          </CardTitle>
-          <CardDescription>No conversation recorded yet.</CardDescription>
-        </CardHeader>
-      </Card>
-    );
-  }
-
   return (
-    <Card className="border-border/50">
-      <CardHeader className="pb-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle className="text-base font-semibold">
-              Interview Transcript
-            </CardTitle>
-            <CardDescription className="mt-1">
-              {qaPairs.length} question{qaPairs.length !== 1 ? "s" : ""} •
-              Replay the conversation
-            </CardDescription>
-          </div>
+    <section className="overflow-hidden rounded-[16px] border border-border/80 bg-card">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border/70 px-5 py-4 sm:px-6">
+        <div className="space-y-0.5">
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">
+            Transcript
+          </h2>
+          <p className="text-[13px] text-muted-foreground">
+            {qaPairs.length > 0
+              ? `${qaPairs.length} turn${qaPairs.length === 1 ? "" : "s"} · expand or replay any turn`
+              : "No conversation recorded yet."}
+          </p>
         </div>
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-4 relative">
-          {/* Vertical timeline line */}
-          <div className="absolute left-0 top-0 bottom-0 w-px bg-linear-to-b from-primary/20 via-primary/10 to-transparent" />
+      </div>
 
+      {qaPairs.length > 0 ? (
+        <div className="divide-y divide-border/70 px-5 py-2 sm:px-6">
           {qaPairs.map((pair) => (
-            <QAPairCard key={pair.question.id} pair={pair} />
+            <QAPairRow key={pair.key} pair={pair} focusMessage={focusMessage} />
           ))}
         </div>
-      </CardContent>
-    </Card>
+      ) : null}
+    </section>
   );
 }

@@ -1,15 +1,7 @@
 "use client";
 
 import { format } from "date-fns";
-import { Bot, User } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { useCallback, useState } from "react";
 import { cn } from "@/lib/utils";
 
 interface Message {
@@ -29,9 +21,6 @@ export function InterviewTimeline({
   onNodeClick,
 }: InterviewTimelineProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-
-  // Filter out system messages
   const conversationMessages = messages.filter((m) => m.role !== "system");
 
   const handleNodeClick = useCallback(
@@ -47,124 +36,68 @@ export function InterviewTimeline({
   }
 
   return (
-    <Card className="border-border/50">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base font-semibold">
-          Conversation Flow
-        </CardTitle>
-        <CardDescription>
-          {conversationMessages.length} exchanges • Click to navigate
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div
-          ref={scrollContainerRef}
-          className="relative overflow-x-auto pb-2 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-border"
-        >
-          <div className="flex items-center gap-1 min-w-max px-1 py-2">
-            {conversationMessages.map((message, index) => {
-              const isAI = message.role === "assistant";
-              const isActive = activeId === message.id;
-              const isFirst = index === 0;
-              const isLast = index === conversationMessages.length - 1;
+    <section className="overflow-hidden rounded-[16px] border border-border/80 bg-card px-5 py-4 sm:px-6">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-[14px] font-semibold text-foreground">
+          Conversation timeline
+        </h2>
+        <p className="text-[12.5px] text-muted-foreground tabular-nums">
+          {conversationMessages.length} turn
+          {conversationMessages.length === 1 ? "" : "s"} · select a marker to
+          jump
+        </p>
+      </div>
 
-              return (
-                <div key={message.id} className="flex items-center gap-1">
-                  {/* Connector line (before) */}
-                  {!isFirst && (
-                    <div
-                      className={cn(
-                        "h-0.5 w-4 transition-colors duration-200",
-                        isAI ? "bg-emerald-500/30" : "bg-violet-500/30",
-                      )}
-                    />
+      <div className="cmdk-scroll overflow-x-auto pb-1">
+        <div className="flex min-w-max items-center gap-1.5 py-1">
+          {conversationMessages.map((message, index) => {
+            const isInterviewer = message.role === "assistant";
+            const isActive = activeId === message.id;
+            const speaker = isInterviewer ? "Interviewer" : "You";
+            const timestamp = format(new Date(message.createdAt), "h:mm");
+
+            return (
+              <button
+                key={message.id}
+                type="button"
+                title={`${speaker} at ${timestamp}: ${message.content.slice(0, 90)}`}
+                aria-label={`Jump to turn ${index + 1}, ${speaker} at ${timestamp}`}
+                onClick={() => handleNodeClick(message.id)}
+                className={cn(
+                  "button-press-motion inline-flex cursor-pointer items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-[12px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  isActive
+                    ? "bg-foreground text-background"
+                    : "bg-muted/70 text-foreground hover:bg-muted",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "size-1.5 shrink-0 rounded-full",
+                    isActive
+                      ? "bg-background"
+                      : isInterviewer
+                        ? "bg-primary"
+                        : "bg-muted-foreground/60",
                   )}
-
-                  {/* Node */}
-                  <button
-                    onClick={() => handleNodeClick(message.id)}
-                    className={cn(
-                      "group relative flex flex-col items-center gap-1.5 transition-all duration-200",
-                      "focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg p-1",
-                    )}
-                  >
-                    {/* Time marker */}
-                    <span
-                      className={cn(
-                        "text-[10px] text-muted-foreground transition-colors",
-                        isActive && "text-foreground font-medium",
-                      )}
-                    >
-                      {format(new Date(message.createdAt), "h:mm")}
-                    </span>
-
-                    {/* Icon node */}
-                    <div
-                      className={cn(
-                        "flex h-8 w-8 items-center justify-center rounded-full transition-all duration-200",
-                        "ring-2 ring-offset-2 ring-offset-background",
-                        isAI
-                          ? "bg-emerald-500/10 ring-emerald-500/30 text-emerald-500"
-                          : "bg-violet-500/10 ring-violet-500/30 text-violet-500",
-                        isActive &&
-                          isAI &&
-                          "bg-emerald-500/20 ring-emerald-500 scale-110",
-                        isActive &&
-                          !isAI &&
-                          "bg-violet-500/20 ring-violet-500 scale-110",
-                        "group-hover:scale-110",
-                      )}
-                    >
-                      {isAI ? (
-                        <Bot className="h-4 w-4" />
-                      ) : (
-                        <User className="h-4 w-4" />
-                      )}
-                    </div>
-
-                    {/* Label */}
-                    <span
-                      className={cn(
-                        "text-[10px] uppercase tracking-wider whitespace-nowrap",
-                        isAI ? "text-emerald-500" : "text-violet-500",
-                        isActive && "font-medium",
-                      )}
-                    >
-                      {isAI ? "AI" : "You"}
-                    </span>
-
-                    {/* Tooltip preview */}
-                    <div
-                      className={cn(
-                        "absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 rounded-lg",
-                        "bg-popover border border-border shadow-lg max-w-[200px]",
-                        "opacity-0 invisible group-hover:opacity-100 group-hover:visible",
-                        "transition-all duration-200 z-10",
-                        "pointer-events-none",
-                      )}
-                    >
-                      <p className="text-xs line-clamp-2">{message.content}</p>
-                      <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-px">
-                        <div className="border-4 border-transparent border-t-border" />
-                      </div>
-                    </div>
-                  </button>
-
-                  {/* Connector line (after) */}
-                  {!isLast && (
-                    <div
-                      className={cn(
-                        "h-0.5 w-4 transition-colors duration-200",
-                        isAI ? "bg-emerald-500/30" : "bg-violet-500/30",
-                      )}
-                    />
+                />
+                <span className="font-medium">
+                  {isInterviewer ? "Q" : "A"}
+                  {Math.floor(index / 2) + 1}
+                </span>
+                <span
+                  className={cn(
+                    "tabular-nums",
+                    isActive ? "text-background/75" : "text-muted-foreground",
                   )}
-                </div>
-              );
-            })}
-          </div>
+                >
+                  {timestamp}
+                </span>
+              </button>
+            );
+          })}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

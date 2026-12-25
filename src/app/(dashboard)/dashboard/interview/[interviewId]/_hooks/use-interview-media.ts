@@ -30,7 +30,7 @@ export interface InterviewMediaState {
   clearTranscript: () => void;
   restoreTranscript: (text: string) => void;
   connectionState: ConnectionState;
-  connectSTT: () => Promise<void>;
+  connectSTT: (stream?: MediaStream) => Promise<void>;
   stopAllMedia: () => void;
 }
 
@@ -120,10 +120,7 @@ export const useInterviewMedia = (
         transcriptRef.current = nextTranscript;
         setTranscript(nextTranscript);
         setInterimTranscript("");
-        // Do not auto-dispatch candidate turns while AI is actively speaking!
-        if (!isPlaying) {
-          optionsRef.current?.onUtteranceDispatched?.(nextTranscript);
-        }
+        optionsRef.current?.onUtteranceDispatched?.(nextTranscript);
       }
     },
     onSpeechStarted: () => {
@@ -132,14 +129,19 @@ export const useInterviewMedia = (
     },
   });
 
-  const connectSTT = useCallback(async (): Promise<void> => {
-    try {
-      await connect();
-    } catch (error) {
-      console.error("[Interview Media] STT connection failed:", error);
-      toast.error(describeMicError(error));
-    }
-  }, [connect]);
+  const connectSTT = useCallback(
+    async (stream?: MediaStream): Promise<void> => {
+      try {
+        await connect(stream);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError")
+          return;
+        console.error("[Interview Media] STT connection failed:", error);
+        toast.error(describeMicError(error));
+      }
+    },
+    [connect],
+  );
 
   const toggleMic = useCallback(async () => {
     void prepareAudio().catch((error) => {

@@ -25,7 +25,7 @@ const styles = StyleSheet.create({
   brandName: {
     fontSize: 24,
     fontWeight: 700,
-    color: "#6D28D9", // Primary color
+    color: "#155dfc",
     marginBottom: 4,
   },
   brandSubtitle: {
@@ -48,11 +48,9 @@ const styles = StyleSheet.create({
     marginBottom: 25,
   },
   sectionTitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: 700,
     marginBottom: 10,
-    textTransform: "uppercase",
-    letterSpacing: 1,
     color: "#475569",
   },
   summaryCard: {
@@ -85,12 +83,11 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: "#64748B",
     marginBottom: 5,
-    textTransform: "uppercase",
   },
   scoreValue: {
     fontSize: 32,
     fontWeight: 700,
-    color: "#6D28D9",
+    color: "#155dfc",
   },
   categoryRow: {
     flexDirection: "row",
@@ -112,7 +109,7 @@ const styles = StyleSheet.create({
   },
   progressBarFill: {
     height: "100%",
-    backgroundColor: "#6D28D9",
+    backgroundColor: "#155dfc",
     borderRadius: 3,
   },
   categoryScore: {
@@ -137,7 +134,7 @@ const styles = StyleSheet.create({
   },
   bulletStrength: { backgroundColor: "#10B981" },
   bulletWeakness: { backgroundColor: "#F97316" },
-  bulletSuggestion: { backgroundColor: "#6D28D9" },
+  bulletSuggestion: { backgroundColor: "#155dfc" },
   feedbackText: {
     flex: 1,
     fontSize: 10,
@@ -174,18 +171,59 @@ interface InterviewReportPDFProps {
   interviewDate: Date;
 }
 
+function clampScore(value: number): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  return Math.max(0, Math.min(100, Math.round(num)));
+}
+
+function withStableKeys(items: string[] | null | undefined, prefix: string) {
+  const counts = new Map<string, number>();
+  return (items ?? []).map((text) => {
+    const occurrence = (counts.get(text) ?? 0) + 1;
+    counts.set(text, occurrence);
+    return { key: `${prefix}-${text}-${occurrence}`, text };
+  });
+}
+
+function formatSafeDate(value: Date): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Date unavailable"
+    : format(date, "MMMM d, yyyy");
+}
+
 export function InterviewReportPDF({
   report,
   jobTitle,
   interviewDate,
 }: InterviewReportPDFProps) {
   const categories = [
-    { label: "Communication", value: report.categoryScores.communication },
-    { label: "Problem Solving", value: report.categoryScores.problemSolving },
-    { label: "Technical", value: report.categoryScores.technicalKnowledge },
-    { label: "Code Quality", value: report.categoryScores.codeQuality },
-    { label: "Time Management", value: report.categoryScores.timeManagement },
+    {
+      label: "Communication",
+      value: clampScore(report.categoryScores.communication),
+    },
+    {
+      label: "Problem Solving",
+      value: clampScore(report.categoryScores.problemSolving),
+    },
+    {
+      label: "Technical",
+      value: clampScore(report.categoryScores.technicalKnowledge),
+    },
+    {
+      label: "Code Quality",
+      value: clampScore(report.categoryScores.codeQuality),
+    },
+    {
+      label: "Time Management",
+      value: clampScore(report.categoryScores.timeManagement),
+    },
   ];
+  const strengths = withStableKeys(report.strengths, "strength");
+  const weaknesses = withStableKeys(report.weaknesses, "weakness");
+  const suggestions = withStableKeys(report.suggestions, "suggestion");
+  const overallScore = clampScore(report.overallScore);
 
   return (
     <Document>
@@ -193,7 +231,7 @@ export function InterviewReportPDF({
         {/* Header */}
         <View style={styles.header}>
           <View>
-            <Text style={styles.brandName}>Interview AI</Text>
+            <Text style={styles.brandName}>RoundZero</Text>
             <Text style={styles.brandSubtitle}>
               Comprehensive Performance Report
             </Text>
@@ -201,7 +239,7 @@ export function InterviewReportPDF({
           <View style={styles.meta}>
             <Text style={styles.metaTitle}>{jobTitle}</Text>
             <Text style={styles.metaSubtitle}>
-              {format(new Date(interviewDate), "MMMM d, yyyy")}
+              {formatSafeDate(interviewDate)}
             </Text>
           </View>
         </View>
@@ -222,13 +260,13 @@ export function InterviewReportPDF({
           <View style={styles.scoreGrid}>
             <View style={styles.scoreCard}>
               <Text style={styles.scoreLabel}>Overall Score</Text>
-              <Text style={styles.scoreValue}>{report.overallScore}/100</Text>
+              <Text style={styles.scoreValue}>{overallScore}/100</Text>
             </View>
           </View>
 
           {/* Category Breakdown */}
           <View style={styles.summaryCard}>
-            {categories.map((cat, index) => (
+            {categories.map((cat) => (
               <View key={cat.label} style={styles.categoryRow}>
                 <Text style={styles.categoryLabel}>{cat.label}</Text>
                 <View style={styles.progressBarBg}>
@@ -258,10 +296,10 @@ export function InterviewReportPDF({
               >
                 Key Strengths
               </Text>
-              {report.strengths.map((item, i) => (
-                <View key={i} style={styles.feedbackItem}>
+              {strengths.map(({ key, text }) => (
+                <View key={key} style={styles.feedbackItem}>
                   <View style={[styles.bullet, styles.bulletStrength]} />
-                  <Text style={styles.feedbackText}>{item}</Text>
+                  <Text style={styles.feedbackText}>{text}</Text>
                 </View>
               ))}
             </View>
@@ -277,10 +315,10 @@ export function InterviewReportPDF({
               >
                 Areas for Improvement
               </Text>
-              {report.weaknesses.map((item, i) => (
-                <View key={i} style={styles.feedbackItem}>
+              {weaknesses.map(({ key, text }) => (
+                <View key={key} style={styles.feedbackItem}>
                   <View style={[styles.bullet, styles.bulletWeakness]} />
-                  <Text style={styles.feedbackText}>{item}</Text>
+                  <Text style={styles.feedbackText}>{text}</Text>
                 </View>
               ))}
             </View>
@@ -290,16 +328,16 @@ export function InterviewReportPDF({
               <Text
                 style={{
                   ...styles.scoreLabel,
-                  color: "#6D28D9",
+                  color: "#155dfc",
                   marginBottom: 8,
                 }}
               >
                 Recommendations
               </Text>
-              {report.suggestions.map((item, i) => (
-                <View key={i} style={styles.feedbackItem}>
+              {suggestions.map(({ key, text }) => (
+                <View key={key} style={styles.feedbackItem}>
                   <View style={[styles.bullet, styles.bulletSuggestion]} />
-                  <Text style={styles.feedbackText}>{item}</Text>
+                  <Text style={styles.feedbackText}>{text}</Text>
                 </View>
               ))}
             </View>
@@ -308,7 +346,7 @@ export function InterviewReportPDF({
 
         {/* Footer */}
         <View style={styles.footer}>
-          <Text style={styles.footerText}>Generated by Interview AI</Text>
+          <Text style={styles.footerText}>Generated by RoundZero</Text>
           <Text
             style={styles.footerText}
             render={({ pageNumber, totalPages }) =>
