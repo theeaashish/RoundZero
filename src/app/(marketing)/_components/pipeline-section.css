@@ -1,0 +1,210 @@
+/* PipelineSection — Continuous full-width RoundZero product loop film */
+
+.pl-section {
+  --pl-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --pl-ease-travel: cubic-bezier(0.45, 0, 0.1, 1);
+}
+
+/* Chapter tab button */
+.pl-chapter {
+  -webkit-tap-highlight-color: transparent;
+  transition: color 160ms var(--pl-ease-out);
+}
+
+/* Auto-advancing blue progress underline inside active chapter */
+.pl-chapter-progress {
+  transform-origin: left center;
+  animation: pl-fill 5400ms linear forwards;
+}
+
+[dir="rtl"] .pl-chapter-progress {
+  transform-origin: right center;
+}
+
+@keyframes pl-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Smooth body view entrance inside the persistent product window */
+.pl-view-enter {
+  animation: pl-view-in 320ms var(--pl-ease-out) both;
+}
+
+@keyframes pl-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+/* Staggered row/card arrival inside each chapter */
+.pl-stagger {
+  animation: pl-item-in 360ms var(--pl-ease-out) both;
+}
+
+@keyframes pl-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Seamless scrolling liquid voice wave inside Chapter 2 */
+.pl-liquid-a {
+  animation: pl-wave-shift 5s linear infinite;
+}
+
+.pl-liquid-b {
+  animation: pl-wave-shift 6.8s linear infinite reverse;
+}
+
+@keyframes pl-wave-shift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-600px);
+  }
+}
+
+.pl-wave-fade {
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 10%,
+    #000 90%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 10%,
+    #000 90%,
+    transparent 100%
+  );
+}
+
+/* Architectural dot grid strictly inside Chapter 3 (System Design Arena canvas) */
+.pl-arena-dots {
+  background-image: radial-gradient(rgb(0 0 0 / 0.1) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.dark .pl-arena-dots {
+  background-image: radial-gradient(
+    rgb(255 255 255 / 0.085) 1px,
+    transparent 1px
+  );
+}
+
+/* Traveling packet dots along Arena DAG wires (non-distorting HTML circles) */
+.pl-packet-track {
+  opacity: 0;
+  animation: pl-packet-slide 2200ms var(--pl-ease-travel) infinite;
+}
+
+@keyframes pl-packet-slide {
+  0% {
+    transform: translateX(0%);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  84% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+/* STAR bar grow animation inside Chapter 4 */
+.pl-score-bar {
+  transform-origin: left center;
+  animation: pl-grow 560ms var(--pl-ease-out) both;
+}
+
+[dir="rtl"] .pl-score-bar {
+  transform-origin: right center;
+}
+
+@keyframes pl-grow {
+  from {
+    transform: scaleX(0.18);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Subtle scan sheen on Resume row parsing */
+.pl-parse-bar {
+  transform-origin: left center;
+  animation: pl-parse-sweep 2000ms var(--pl-ease-out) forwards;
+}
+
+@keyframes pl-parse-sweep {
+  from {
+    transform: scaleX(0.15);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Scope neutral tokens for kit Check, Count, Stream */
+.pl-kit {
+  --ss-accent: #155dfc;
+  --ss-success: #059669;
+  --ss-success-soft: rgb(16 185 129 / 0.14);
+  --ss-line: rgb(0 0 0 / 0.1);
+}
+
+.dark .pl-kit {
+  --ss-accent: #3b82f6;
+  --ss-success: #34d399;
+  --ss-success-soft: rgb(52 211 153 / 0.18);
+  --ss-line: rgb(255 255 255 / 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-chapter-progress,
+  .pl-liquid-a,
+  .pl-liquid-b,
+  .pl-packet-track,
+  .pl-score-bar,
+  .pl-parse-bar,
+  .pl-stagger {
+    animation: none;
+  }
+
+  .pl-view-enter {
+    animation: pl-fade-only 150ms ease-out both;
+  }
+
+  @keyframes pl-fade-only {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
