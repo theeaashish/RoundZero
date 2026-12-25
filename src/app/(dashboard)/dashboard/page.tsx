@@ -17,5 +17,5 @@ export default async function DashboardPage() {
     redirect("/sign-in?error=session");
   }
 
-  return <DashboardContent user={session.user} />;
+  return <DashboardContent userName={session.user.name} />;
 }

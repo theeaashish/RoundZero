@@ -1,9 +1,8 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, Lightbulb } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { type KeyboardEvent, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 
 interface StrengthsWeaknessesProps {
   strengths?: string[];
@@ -12,140 +11,163 @@ interface StrengthsWeaknessesProps {
   isLoading?: boolean;
 }
 
-function LoadingSkeleton() {
-  return (
-    <Card className="border-border/50">
-      <CardHeader className="pb-2">
-        <Skeleton className="h-5 w-36 mb-2" />
-        <Skeleton className="h-4 w-44" />
-      </CardHeader>
-      <CardContent>
-        <Skeleton className="h-8 w-full mb-4" />
-        <div className="space-y-2">
-          {[1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-10 w-full rounded-lg" />
-          ))}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
+type InsightTab = "strengths" | "weaknesses" | "suggestions";
 
-function EmptyState() {
-  return (
-    <Card className="border-border/50">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-base font-semibold">
-          Performance Insights
-        </CardTitle>
-        <p className="text-sm text-muted-foreground">
-          Based on your recent interviews
-        </p>
-      </CardHeader>
-      <CardContent>
-        <div className="h-[200px] flex items-center justify-center text-muted-foreground">
-          <p className="text-center">Complete interviews to see insights</p>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
+const TABS: ReadonlyArray<{
+  id: InsightTab;
+  label: string;
+  dot: string;
+  empty: string;
+}> = [
+  {
+    id: "strengths",
+    label: "Strengths",
+    dot: "bg-emerald-500",
+    empty: "No recurring strengths recorded yet.",
+  },
+  {
+    id: "weaknesses",
+    label: "Improve",
+    dot: "bg-amber-500",
+    empty: "No weak spots flagged yet.",
+  },
+  {
+    id: "suggestions",
+    label: "Tips",
+    dot: "bg-[#155dfc]",
+    empty: "No coaching notes recorded yet.",
+  },
+];
 
 export function StrengthsWeaknesses({
-  strengths,
-  weaknesses,
-  suggestions,
+  strengths = [],
+  weaknesses = [],
+  suggestions = [],
   isLoading,
 }: StrengthsWeaknessesProps) {
+  const [activeTab, setActiveTab] = useState<InsightTab>("strengths");
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const handleTabKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    const isRtl = getComputedStyle(event.currentTarget).direction === "rtl";
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") {
+      nextIndex = (index + (isRtl ? -1 : 1) + TABS.length) % TABS.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (index + (isRtl ? 1 : -1) + TABS.length) % TABS.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = TABS.length - 1;
+    }
+    if (nextIndex === null) return;
+
+    event.preventDefault();
+    setActiveTab(TABS[nextIndex].id);
+    tabRefs.current[nextIndex]?.focus();
+  };
+
   if (isLoading) {
-    return <LoadingSkeleton />;
+    return (
+      <section className="rounded-[16px] border border-border/80 bg-card p-5">
+        <Skeleton className="h-4 w-32 rounded" />
+        <Skeleton className="mt-4 h-8 w-full rounded-[9px]" />
+        <div className="mt-3 space-y-2.5">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-9 w-full rounded-lg" />
+          ))}
+        </div>
+      </section>
+    );
   }
 
-  const hasData =
-    (strengths && strengths.length > 0) ||
-    (weaknesses && weaknesses.length > 0) ||
-    (suggestions && suggestions.length > 0);
-
-  if (!hasData) {
-    return <EmptyState />;
-  }
+  const buckets: Record<InsightTab, string[]> = {
+    strengths,
+    weaknesses,
+    suggestions,
+  };
+  const currentMeta = TABS.find((t) => t.id === activeTab) ?? TABS[0];
+  const items = buckets[activeTab];
 
   return (
-    <Card className="border-border/50">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-base font-semibold">
-          Performance Insights
-        </CardTitle>
-        <p className="text-sm text-muted-foreground">
-          Based on your recent interviews
+    <section className="flex h-full flex-col rounded-[16px] border border-border/80 bg-card p-5">
+      <div className="space-y-0.5">
+        <h2 className="text-[14px] font-medium text-foreground">
+          Key takeaways
+        </h2>
+        <p className="text-[12px] text-muted-foreground">
+          Patterns from recent feedback reports
         </p>
-      </CardHeader>
-      <CardContent>
-        <Tabs defaultValue="strengths" className="w-full">
-          <TabsList className="grid w-full grid-cols-3 mb-4">
-            <TabsTrigger value="strengths" className="text-xs">
-              Strengths
-            </TabsTrigger>
-            <TabsTrigger value="weaknesses" className="text-xs">
-              Improve
-            </TabsTrigger>
-            <TabsTrigger value="tips" className="text-xs">
-              Tips
-            </TabsTrigger>
-          </TabsList>
+      </div>
 
-          <TabsContent value="strengths" className="space-y-2 mt-0">
-            {(strengths || []).map((item, index) => (
-              <div
-                key={index}
-                className="flex items-start gap-2 rounded-lg bg-emerald-500/10 p-2.5"
-              >
-                <CheckCircle2 className="h-4 w-4 text-emerald-500 mt-0.5 shrink-0" />
-                <span className="text-sm">{item}</span>
-              </div>
-            ))}
-            {(!strengths || strengths.length === 0) && (
-              <p className="text-sm text-muted-foreground text-center py-4">
-                No strengths identified yet
-              </p>
-            )}
-          </TabsContent>
+      {/* Concentric segmented tabs: outer 10px - 4px padding = inner 6px */}
+      <div
+        role="tablist"
+        aria-label="Insight categories"
+        className="mt-4 grid grid-cols-3 gap-0.5 rounded-[10px] bg-[#f4f4f2] p-1 dark:bg-[#161616]"
+      >
+        {TABS.map((tab, index) => {
+          const selected = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              ref={(node) => {
+                tabRefs.current[index] = node;
+              }}
+              id={`insights-tab-${tab.id}`}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              aria-controls={`insights-panel-${tab.id}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => setActiveTab(tab.id)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+              className={cn(
+                "flex h-7 cursor-pointer items-center justify-center rounded-[6px] text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                selected
+                  ? "bg-white text-foreground shadow-[0_0_0_1px_oklch(0_0_0/0.06)] dark:bg-[#252525] dark:text-white dark:shadow-[0_0_0_1px_oklch(1_0_0/0.08)]"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
 
-          <TabsContent value="weaknesses" className="space-y-2 mt-0">
-            {(weaknesses || []).map((item, index) => (
-              <div
-                key={index}
-                className="flex items-start gap-2 rounded-lg bg-orange-500/10 p-2.5"
+      <div
+        id={`insights-panel-${activeTab}`}
+        role="tabpanel"
+        aria-labelledby={`insights-tab-${activeTab}`}
+        className="mt-4 flex-1"
+      >
+        {items.length === 0 ? (
+          <p className="py-8 text-center text-[12.5px] text-muted-foreground">
+            {currentMeta.empty}
+          </p>
+        ) : (
+          <ul className="divide-y divide-border/50">
+            {items.slice(0, 5).map((item) => (
+              <li
+                key={`${activeTab}-${item}`}
+                className="flex items-start gap-2.5 py-2.5 text-[13px] leading-[1.45] text-foreground/90 first:pt-0 last:pb-0"
               >
-                <AlertCircle className="h-4 w-4 text-orange-500 mt-0.5 shrink-0" />
-                <span className="text-sm">{item}</span>
-              </div>
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "mt-[7px] size-1.5 shrink-0 rounded-full",
+                    currentMeta.dot,
+                  )}
+                />
+                <span className="min-w-0">{item}</span>
+              </li>
             ))}
-            {(!weaknesses || weaknesses.length === 0) && (
-              <p className="text-sm text-muted-foreground text-center py-4">
-                No areas for improvement identified yet
-              </p>
-            )}
-          </TabsContent>
-
-          <TabsContent value="tips" className="space-y-2 mt-0">
-            {(suggestions || []).map((item, index) => (
-              <div
-                key={index}
-                className="flex items-start gap-2 rounded-lg bg-primary/10 p-2.5"
-              >
-                <Lightbulb className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                <span className="text-sm">{item}</span>
-              </div>
-            ))}
-            {(!suggestions || suggestions.length === 0) && (
-              <p className="text-sm text-muted-foreground text-center py-4">
-                No suggestions yet
-              </p>
-            )}
-          </TabsContent>
-        </Tabs>
-      </CardContent>
-    </Card>
+          </ul>
+        )}
+      </div>
+    </section>
   );
 }

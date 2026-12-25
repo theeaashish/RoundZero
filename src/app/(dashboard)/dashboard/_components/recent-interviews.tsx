@@ -1,98 +1,80 @@
 "use client";
 
-import {
-  ChevronRight,
-  Code2,
-  MessageSquare,
-  Plus,
-  Target,
-  Users,
-} from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
+import { ChevronRight, MessageSquare, Plus } from "lucide-react";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-
-export interface InterviewType {
-  id: string | number;
-  title: string;
-  type: "Technical" | "Behavioral" | "System Design";
-  score: number | null;
-  date: string;
-  duration: string;
-  status: "completed" | "in_progress" | "scheduled";
-}
+import { DashboardQueryError } from "@/components/dashboard-query-error";
+import { DashboardRowsSkeleton } from "@/components/dashboard-rows-skeleton";
+import {
+  formatInterviewDuration,
+  getInterviewHref,
+  interviewStatusDetails,
+  interviewTypeDetails,
+} from "@/lib/interview-presentation";
+import { cn } from "@/lib/utils";
+import type { InterviewItem } from "@/server/routers/interview/schemas";
 
 interface RecentInterviewsProps {
-  interviews?: InterviewType[];
+  interviews?: InterviewItem[];
   isLoading?: boolean;
+  onRetry?: () => void;
 }
 
-const typeConfig = {
-  Technical: {
-    icon: Code2,
-    bgColor: "bg-blue-500/10",
-    textColor: "text-blue-500",
-  },
-  Behavioral: {
-    icon: Users,
-    bgColor: "bg-orange-500/10",
-    textColor: "text-orange-500",
-  },
-  "System Design": {
-    icon: Target,
-    bgColor: "bg-violet-500/10",
-    textColor: "text-violet-500",
-  },
-};
-
-function InterviewItem({ interview }: { interview: InterviewType }) {
-  const config = typeConfig[interview.type];
-  const Icon = config.icon;
+function InterviewRow({ interview }: { interview: InterviewItem }) {
+  const { icon: Icon, label: type } = interviewTypeDetails[interview.type];
+  const status = interviewStatusDetails[interview.status];
+  const duration = formatInterviewDuration(interview.durationSec);
+  const date = formatDistanceToNow(new Date(interview.startedAt), {
+    addSuffix: true,
+  });
 
   return (
-    <Link href={`/dashboard/interview/${interview.id}`}>
-      <div className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors cursor-pointer group">
-        <div className="flex items-center gap-4">
-          <div
-            className={`h-10 w-10 rounded-xl flex items-center justify-center ${config.bgColor} ${config.textColor}`}
-          >
-            <Icon className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="font-medium">{interview.title}</p>
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <span>{interview.type}</span>
-              <span>•</span>
-              <span>{interview.duration}</span>
-              <span>•</span>
-              <span>{interview.date}</span>
-            </div>
-          </div>
+    <Link
+      href={getInterviewHref(interview)}
+      className="group flex items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-black/[0.025] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring dark:hover:bg-white/[0.035]"
+    >
+      <div className="flex min-w-0 items-center gap-3.5">
+        <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-[9px] bg-[#f5f5f4] text-foreground/75 transition-colors group-hover:text-foreground dark:bg-[#1a1a1a] dark:text-neutral-300">
+          <Icon className="size-4" strokeWidth={1.65} />
+        </span>
+
+        <div className="min-w-0 space-y-0.5">
+          <p className="truncate text-[13.5px] font-medium text-foreground">
+            {interview.jobTitle}
+          </p>
+          <p className="truncate text-[12px] tabular-nums text-muted-foreground">
+            {type} · {duration} · {date}
+          </p>
         </div>
-        <div className="flex items-center gap-3">
-          {interview.status === "completed" && interview.score !== null ? (
-            <div className="text-right">
-              <p className="text-lg font-bold">{interview.score}</p>
-              <p className="text-xs text-muted-foreground">Score</p>
-            </div>
-          ) : interview.status === "in_progress" ? (
-            <Badge
-              variant="secondary"
-              className="bg-amber-500/10 text-amber-600 border-0"
-            >
-              In Progress
-            </Badge>
-          ) : (
-            <Badge
-              variant="secondary"
-              className="bg-blue-500/10 text-blue-600 border-0"
-            >
-              Scheduled
-            </Badge>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-3">
+        {interview.status === "COMPLETED" && interview.score !== null ? (
+          <div className="text-end">
+            <span className="text-[15px] font-medium tabular-nums text-foreground">
+              {interview.score}
+            </span>
+            <span className="ms-0.5 text-[11.5px] text-muted-foreground">
+              / 100
+            </span>
+          </div>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-[11.5px] font-medium text-muted-foreground">
+            <span
+              aria-hidden="true"
+              className={cn("size-1.5 rounded-full", status.dot)}
+            />
+            {status.label}
+          </span>
+        )}
+
+        <ChevronRight
+          className={cn(
+            "size-4 text-muted-foreground/60 transition-[color,translate] duration-150",
+            "motion-safe:group-hover:translate-x-0.5 group-hover:text-foreground",
           )}
-          <ChevronRight className="h-5 w-5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-        </div>
+          strokeWidth={1.65}
+        />
       </div>
     </Link>
   );
@@ -100,39 +82,23 @@ function InterviewItem({ interview }: { interview: InterviewType }) {
 
 function EmptyState() {
   return (
-    <div className="flex flex-col items-center justify-center py-12 text-center">
-      <div className="h-14 w-14 rounded-2xl bg-muted flex items-center justify-center mb-4">
-        <MessageSquare className="h-7 w-7 text-muted-foreground" />
-      </div>
-      <h3 className="font-semibold text-lg mb-1">No interviews yet</h3>
-      <p className="text-sm text-muted-foreground mb-4 max-w-sm">
-        Start your first mock interview to see your progress here.
+    <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+      <span className="inline-flex size-10 items-center justify-center rounded-[10px] bg-muted text-muted-foreground">
+        <MessageSquare className="size-4.5" strokeWidth={1.65} />
+      </span>
+      <h3 className="mt-3 text-[14px] font-medium text-foreground">
+        No interviews yet
+      </h3>
+      <p className="mt-1 max-w-[32ch] text-[12.5px] text-muted-foreground">
+        Start a mock interview to build your score history.
       </p>
-      <Button asChild>
-        <Link href="/dashboard/interview/create">
-          <Plus className="h-4 w-4 mr-2" />
-          Start First Interview
-        </Link>
-      </Button>
-    </div>
-  );
-}
-
-function LoadingSkeleton() {
-  return (
-    <div className="divide-y divide-border/50">
-      {[1, 2, 3].map((i) => (
-        <div key={i} className="flex items-center justify-between p-4">
-          <div className="flex items-center gap-4">
-            <div className="h-10 w-10 rounded-xl bg-muted animate-pulse" />
-            <div className="space-y-2">
-              <div className="h-4 w-32 bg-muted rounded animate-pulse" />
-              <div className="h-3 w-48 bg-muted rounded animate-pulse" />
-            </div>
-          </div>
-          <div className="h-8 w-16 bg-muted rounded animate-pulse" />
-        </div>
-      ))}
+      <Link
+        href="/dashboard/interview/create"
+        className="btn-tactile-primary button-press-motion mt-4 inline-flex h-8 items-center gap-1.5 rounded-[8px] ps-2.5 pe-3 text-[13px] font-medium"
+      >
+        <Plus className="size-3.5" strokeWidth={2} />
+        Start first interview
+      </Link>
     </div>
   );
 }
@@ -140,38 +106,44 @@ function LoadingSkeleton() {
 export function RecentInterviews({
   interviews,
   isLoading,
+  onRetry,
 }: RecentInterviewsProps) {
   return (
-    <div className="space-y-4">
+    <section aria-labelledby="recent-interviews-heading" className="space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Recent Interviews</h2>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-muted-foreground gap-1"
-          asChild
+        <h2
+          id="recent-interviews-heading"
+          className="text-[14px] font-medium text-foreground"
         >
-          <Link href="/dashboard/interview">
-            View all <ChevronRight className="h-4 w-4" />
-          </Link>
-        </Button>
+          Recent interviews
+        </h2>
+        <Link
+          href="/dashboard/interview"
+          className="text-[12.5px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          View all
+        </Link>
       </div>
 
-      <Card className="border-border/50">
-        <CardContent className="p-0">
-          {isLoading ? (
-            <LoadingSkeleton />
-          ) : interviews && interviews.length > 0 ? (
-            <div className="divide-y divide-border/50">
-              {interviews.map((interview) => (
-                <InterviewItem key={interview.id} interview={interview} />
-              ))}
-            </div>
-          ) : (
-            <EmptyState />
-          )}
-        </CardContent>
-      </Card>
-    </div>
+      <div className="overflow-hidden rounded-[16px] border border-border/80 bg-card">
+        {isLoading ? (
+          <DashboardRowsSkeleton label="Loading recent interviews…" />
+        ) : onRetry ? (
+          <DashboardQueryError
+            title="Could not load recent interviews"
+            onRetry={onRetry}
+            className="border-0"
+          />
+        ) : interviews && interviews.length > 0 ? (
+          <div className="divide-y divide-border/60">
+            {interviews.map((interview) => (
+              <InterviewRow key={interview.id} interview={interview} />
+            ))}
+          </div>
+        ) : (
+          <EmptyState />
+        )}
+      </div>
+    </section>
   );
 }

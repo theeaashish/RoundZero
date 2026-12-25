@@ -1,89 +1,7 @@
 "use client";
 
-import { Clock, Target, TrendingUp, Trophy, Video } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-
-interface StatCardProps {
-  title: string;
-  value: string | number;
-  icon: React.ReactNode;
-  trend?: {
-    value: string;
-    label: string;
-    isPositive?: boolean;
-  };
-  iconColor?: string;
-  glowColor?: string;
-  isLoading?: boolean;
-}
-
-function StatCard({
-  title,
-  value,
-  icon,
-  trend,
-  iconColor = "text-primary",
-  glowColor = "from-primary/20",
-  isLoading,
-}: StatCardProps) {
-  if (isLoading) {
-    return (
-      <Card className="relative overflow-hidden border-border/50 bg-linear-to-br from-card to-card/50">
-        <CardHeader className="flex flex-row items-center justify-between pb-2">
-          <CardTitle className="text-sm font-medium text-muted-foreground">
-            {title}
-          </CardTitle>
-          <Skeleton className="h-9 w-9 rounded-xl" />
-        </CardHeader>
-        <CardContent>
-          <Skeleton className="h-9 w-24 mb-2" />
-          <Skeleton className="h-4 w-32" />
-        </CardContent>
-      </Card>
-    );
-  }
-
-  return (
-    <Card className="relative overflow-hidden border-border/50 bg-linear-to-br from-card to-card/50 hover:shadow-lg transition-all duration-300 group">
-      <div
-        className={`absolute top-0 right-0 w-32 h-32 bg-linear-to-br ${glowColor} to-transparent rounded-full blur-2xl -translate-y-1/2 translate-x-1/2 group-hover:opacity-80 transition-opacity`}
-      />
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground">
-          {title}
-        </CardTitle>
-        <div
-          className={`h-9 w-9 rounded-xl bg-current/10 flex items-center justify-center ${iconColor}`}
-        >
-          {icon}
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div className="text-3xl font-bold">{value}</div>
-        {trend && (
-          <div className="flex items-center gap-1 mt-1">
-            {trend.isPositive !== false ? (
-              <TrendingUp className="h-3 w-3 text-emerald-500" />
-            ) : (
-              <TrendingUp className="h-3 w-3 text-red-500 rotate-180" />
-            )}
-            <span
-              className={`text-xs font-medium ${trend.isPositive !== false ? "text-emerald-500" : "text-red-500"}`}
-            >
-              {trend.value}
-            </span>
-            {trend.label && (
-              <span className="text-xs text-muted-foreground">
-                {trend.label}
-              </span>
-            )}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
+import { cn } from "@/lib/utils";
 
 interface DashboardStats {
   totalSessions: number;
@@ -92,63 +10,174 @@ interface DashboardStats {
   totalDurationSec: number;
 }
 
+interface PeriodOverview {
+  totalInterviews: number;
+  avgScore: number | null;
+  totalPracticeTime: number;
+  completionRate: number;
+  interviewsChange: number;
+  scoreChange: number;
+  timeChange: number;
+  completionChange: number;
+}
+
 interface StatsCardsProps {
   stats?: DashboardStats;
+  overview?: PeriodOverview;
   isLoading?: boolean;
 }
 
-export function StatsCards({ stats, isLoading }: StatsCardsProps) {
-  // Format duration from seconds to hours with 1 decimal
-  const practiceHours = stats
-    ? Math.round((stats.totalDurationSec / 3600) * 10) / 10
-    : 0;
+interface MetricColumnProps {
+  label: string;
+  value: string;
+  unit?: string;
+  detail: string;
+  delta?: string | null;
+  deltaPositive?: boolean;
+  isLoading?: boolean;
+  className?: string;
+}
+
+function MetricColumn({
+  label,
+  value,
+  unit,
+  detail,
+  delta,
+  deltaPositive,
+  isLoading,
+  className,
+}: MetricColumnProps) {
+  return (
+    <div className={cn("flex flex-col px-3.5 py-4 sm:px-5", className)}>
+      <span className="text-[12.5px] font-medium text-muted-foreground">
+        {label}
+      </span>
+
+      {isLoading ? (
+        <div className="mt-2.5 space-y-2">
+          <Skeleton className="h-7 w-16 rounded-md" />
+          <div className="min-h-9 pt-0.5 lg:min-h-[18px]">
+            <Skeleton className="h-3.5 w-24 max-w-full rounded-md" />
+          </div>
+        </div>
+      ) : (
+        <div className="mt-2.5">
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-[28px] font-medium tracking-[-0.03em] leading-none tabular-nums text-foreground">
+              {value}
+            </span>
+            {unit && (
+              <span className="text-[13px] tabular-nums text-muted-foreground">
+                {unit}
+              </span>
+            )}
+          </div>
+
+          <div className="mt-2 flex min-h-9 flex-wrap content-start items-center gap-x-1.5 text-[12px] tabular-nums lg:min-h-[18px]">
+            {delta && (
+              <span className="inline-flex items-center gap-1 font-medium text-foreground">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "size-1.5 shrink-0 rounded-full",
+                    deltaPositive ? "bg-emerald-500" : "bg-amber-500",
+                  )}
+                />
+                {delta}
+              </span>
+            )}
+            <span className="text-muted-foreground">{detail}</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function formatDuration(totalDurationSec: number): {
+  value: string;
+  unit: string;
+} {
+  if (totalDurationSec <= 0) return { value: "0", unit: "min" };
+  if (totalDurationSec < 3600) {
+    return {
+      value: String(Math.max(1, Math.round(totalDurationSec / 60))),
+      unit: "min",
+    };
+  }
+  const hours = Math.round((totalDurationSec / 3600) * 10) / 10;
+  return { value: String(hours), unit: "hr" };
+}
+
+export function StatsCards({ stats, overview, isLoading }: StatsCardsProps) {
+  const totalSessions = stats?.totalSessions ?? 0;
+  const completedCount = stats?.completedCount ?? 0;
+  const completionPct =
+    totalSessions > 0 ? Math.round((completedCount / totalSessions) * 100) : 0;
+  const hasPeriodScore = overview !== undefined && overview.avgScore !== null;
+  const resolvedScore = hasPeriodScore
+    ? overview.avgScore
+    : (stats?.averageScore ?? null);
+  const avgScore =
+    resolvedScore !== null ? String(Math.round(resolvedScore)) : "—";
+  const duration = formatDuration(stats?.totalDurationSec ?? 0);
+
+  const scoreDelta =
+    hasPeriodScore && overview.scoreChange !== 0
+      ? `${overview.scoreChange > 0 ? "+" : ""}${overview.scoreChange} pts`
+      : null;
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <StatCard
-        title="Total Sessions"
-        value={stats?.totalSessions ?? 0}
-        icon={<Video className="h-4 w-4" />}
-        trend={{
-          value: "+0", // Placeholder as API doesn't provide growth yet
-          label: "this week",
-          isPositive: true,
-        }}
-        iconColor="text-primary"
-        glowColor="from-primary/20"
+    <section
+      aria-label="Practice metrics"
+      aria-busy={isLoading}
+      className="grid grid-cols-2 overflow-hidden rounded-[16px] border border-border/80 bg-card lg:grid-cols-4"
+    >
+      <MetricColumn
+        label="Total sessions"
+        value={String(totalSessions)}
+        detail={
+          overview
+            ? `${overview.totalInterviews} in the last 30 days`
+            : "all time"
+        }
+        isLoading={isLoading}
+        className="border-e border-b border-border/70 lg:border-b-0"
+      />
+      <MetricColumn
+        label="Average score"
+        value={avgScore}
+        unit={avgScore !== "—" ? "/ 100" : undefined}
+        delta={scoreDelta}
+        deltaPositive={(overview?.scoreChange ?? 0) >= 0}
+        detail={
+          scoreDelta
+            ? "vs prev 30d"
+            : avgScore === "—"
+              ? "no scores yet"
+              : hasPeriodScore
+                ? "last 30 days"
+                : "all time"
+        }
+        isLoading={isLoading}
+        className="border-b border-border/70 lg:border-e lg:border-b-0"
+      />
+      <MetricColumn
+        label="Completion rate"
+        value={totalSessions > 0 ? String(completionPct) : "—"}
+        unit={totalSessions > 0 ? "%" : undefined}
+        detail={`${completedCount} completed`}
+        isLoading={isLoading}
+        className="border-e border-border/70"
+      />
+      <MetricColumn
+        label="Practice time"
+        value={duration.value}
+        unit={duration.unit}
+        detail="logged across loops"
         isLoading={isLoading}
       />
-      <StatCard
-        title="Average Score"
-        value={stats?.averageScore ?? "--"}
-        icon={<Target className="h-4 w-4" />}
-        trend={{ value: "+0", label: "improvement", isPositive: true }} // Placeholder
-        iconColor="text-emerald-500"
-        glowColor="from-emerald-500/20"
-        isLoading={isLoading}
-      />
-      <StatCard
-        title="Practice Time"
-        value={`${practiceHours}h`}
-        icon={<Clock className="h-4 w-4" />}
-        trend={{
-          value: "0 day streak", // Placeholder
-          label: "",
-          isPositive: true,
-        }}
-        iconColor="text-orange-500"
-        glowColor="from-orange-500/20"
-        isLoading={isLoading}
-      />
-      <StatCard
-        title="Skills Mastered"
-        value={0} // Placeholder
-        icon={<Trophy className="h-4 w-4" />}
-        trend={{ value: "0 new", label: "this month", isPositive: true }}
-        iconColor="text-violet-500"
-        glowColor="from-violet-500/20"
-        isLoading={isLoading}
-      />
-    </div>
+    </section>
   );
 }

@@ -1,25 +1,7 @@
 "use client";
 
-import {
-  ArrowDownRight,
-  ArrowUpRight,
-  Clock,
-  Target,
-  Trophy,
-  Video,
-} from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-
-interface StatItem {
-  title: string;
-  value: string | number;
-  change: number;
-  changeLabel: string;
-  icon: React.ReactNode;
-  iconBg: string;
-  iconColor: string;
-}
+import { cn } from "@/lib/utils";
 
 interface OverviewStatsProps {
   stats?: {
@@ -35,118 +17,176 @@ interface OverviewStatsProps {
   isLoading?: boolean;
 }
 
-function StatCardSkeleton() {
+interface StatCellProps {
+  label: string;
+  value: string;
+  unit?: string;
+  deltaLabel: string;
+  deltaTone: "positive" | "negative" | "neutral";
+  detail: string;
+  className?: string;
+  isLoading?: boolean;
+}
+
+function StatCell({
+  label,
+  value,
+  unit,
+  deltaLabel,
+  deltaTone,
+  detail,
+  className,
+  isLoading,
+}: StatCellProps) {
   return (
-    <Card className="relative overflow-hidden border-border/50 bg-linear-to-br from-card to-card/80">
-      <CardContent className="p-5">
-        <div className="flex items-start justify-between">
-          <div className="space-y-2">
-            <Skeleton className="h-4 w-24" />
-            <Skeleton className="h-8 w-16" />
+    <div className={cn("flex flex-col justify-between px-5 py-4", className)}>
+      <span className="text-[12.5px] font-medium text-muted-foreground">
+        {label}
+      </span>
+
+      {isLoading ? (
+        <div className="mt-3 space-y-2">
+          <Skeleton className="h-7 w-16 rounded-md" />
+          <Skeleton className="h-3.5 w-24 rounded-md" />
+        </div>
+      ) : (
+        <div className="mt-2.5">
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-[28px] font-medium leading-none tracking-[-0.03em] tabular-nums text-foreground">
+              {value}
+            </span>
+            {unit && (
+              <span className="text-[13px] tabular-nums text-muted-foreground">
+                {unit}
+              </span>
+            )}
           </div>
-          <Skeleton className="h-10 w-10 rounded-xl" />
+
+          <div className="mt-2 flex items-center gap-1.5 text-[12px] tabular-nums">
+            <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+              {deltaTone !== "neutral" && (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "size-1.5 shrink-0 rounded-full",
+                    deltaTone === "positive" ? "bg-emerald-500" : "bg-rose-500",
+                  )}
+                />
+              )}
+              <span
+                className={cn(
+                  deltaTone === "neutral" && "text-muted-foreground",
+                )}
+              >
+                {deltaLabel}
+              </span>
+            </span>
+            {detail && (
+              <span className="truncate text-muted-foreground">{detail}</span>
+            )}
+          </div>
         </div>
-        <div className="mt-3 flex items-center gap-1.5">
-          <Skeleton className="h-4 w-20" />
-        </div>
-      </CardContent>
-    </Card>
+      )}
+    </div>
   );
 }
 
-export function OverviewStats({ stats, isLoading }: OverviewStatsProps) {
-  if (isLoading || !stats) {
-    return (
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[1, 2, 3, 4].map((i) => (
-          <StatCardSkeleton key={i} />
-        ))}
-      </div>
-    );
+function formatDelta(
+  value: number,
+  suffix: string,
+): {
+  label: string;
+  tone: "positive" | "negative" | "neutral";
+  detail: string;
+} {
+  if (value === 0) {
+    return { label: "No change", tone: "neutral", detail: "vs prior period" };
   }
+  return {
+    label: `${value > 0 ? "+" : ""}${value}${suffix}`,
+    tone: value > 0 ? "positive" : "negative",
+    detail: "vs prior period",
+  };
+}
 
-  const statItems: StatItem[] = [
-    {
-      title: "Total Interviews",
-      value: stats.totalInterviews,
-      change: stats.interviewsChange,
-      changeLabel: "from last period",
-      icon: <Video className="h-5 w-5" />,
-      iconBg: "bg-primary/10",
-      iconColor: "text-primary",
-    },
-    {
-      title: "Average Score",
-      value: stats.avgScore !== null ? `${stats.avgScore}%` : "--",
-      change: stats.scoreChange,
-      changeLabel: "improvement",
-      icon: <Target className="h-5 w-5" />,
-      iconBg: "bg-emerald-500/10",
-      iconColor: "text-emerald-500",
-    },
-    {
-      title: "Practice Time",
-      value: `${stats.totalPracticeTime}h`,
-      change: stats.timeChange,
-      changeLabel: "hours more",
-      icon: <Clock className="h-5 w-5" />,
-      iconBg: "bg-orange-500/10",
-      iconColor: "text-orange-500",
-    },
-    {
-      title: "Completion Rate",
-      value: `${stats.completionRate}%`,
-      change: stats.completionChange,
-      changeLabel: "from last period",
-      icon: <Trophy className="h-5 w-5" />,
-      iconBg: "bg-violet-500/10",
-      iconColor: "text-violet-500",
-    },
-  ];
+function formatPracticeTime(hours: number): { value: string; unit: string } {
+  if (hours <= 0) return { value: "0", unit: "min" };
+  if (hours < 1) {
+    return { value: String(Math.max(1, Math.round(hours * 60))), unit: "min" };
+  }
+  return { value: hours.toFixed(1), unit: "hr" };
+}
+
+export function OverviewStats({ stats, isLoading }: OverviewStatsProps) {
+  const sessionsDelta = formatDelta(stats?.interviewsChange ?? 0, "%");
+  const scoreDelta = formatDelta(stats?.scoreChange ?? 0, " pts");
+  const timeDelta = formatDelta(stats?.timeChange ?? 0, "%");
+  const completionDelta = formatDelta(stats?.completionChange ?? 0, " pts");
+  const practice = formatPracticeTime(stats?.totalPracticeTime ?? 0);
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {statItems.map((stat) => (
-        <Card
-          key={stat.title}
-          className="relative overflow-hidden border-border/50 bg-linear-to-br from-card to-card/80 hover:shadow-lg transition-all duration-300 group"
-        >
-          <div
-            className={`absolute top-0 right-0 w-24 h-24 ${stat.iconBg} rounded-full blur-2xl -translate-y-1/2 translate-x-1/2 opacity-50 group-hover:opacity-70 transition-opacity`}
-          />
-          <CardContent className="p-5">
-            <div className="flex items-start justify-between">
-              <div className="space-y-1">
-                <p className="text-sm text-muted-foreground">{stat.title}</p>
-                <p className="text-3xl font-bold tracking-tight">
-                  {stat.value}
-                </p>
-              </div>
-              <div
-                className={`h-10 w-10 rounded-xl ${stat.iconBg} flex items-center justify-center ${stat.iconColor}`}
-              >
-                {stat.icon}
-              </div>
-            </div>
-            <div className="mt-3 flex items-center gap-1.5">
-              {stat.change >= 0 ? (
-                <ArrowUpRight className="h-4 w-4 text-emerald-500" />
-              ) : (
-                <ArrowDownRight className="h-4 w-4 text-red-500" />
-              )}
-              <span
-                className={`text-sm font-medium ${stat.change >= 0 ? "text-emerald-500" : "text-red-500"}`}
-              >
-                {stat.change >= 0 ? "+" : ""}
-                {stat.change}%
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {stat.changeLabel}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-      ))}
-    </div>
+    <section
+      aria-label="Analytics summary"
+      className="grid grid-cols-2 overflow-hidden rounded-[16px] border border-border/80 bg-card lg:grid-cols-4"
+    >
+      <StatCell
+        label="Sessions"
+        value={String(stats?.totalInterviews ?? 0)}
+        deltaLabel={sessionsDelta.label}
+        deltaTone={sessionsDelta.tone}
+        detail={sessionsDelta.detail}
+        isLoading={isLoading}
+        className="border-e border-b border-border/70 lg:border-b-0"
+      />
+      <StatCell
+        label="Average score"
+        value={
+          stats?.avgScore !== null && stats?.avgScore !== undefined
+            ? String(stats.avgScore)
+            : "—"
+        }
+        unit={
+          stats?.avgScore !== null && stats?.avgScore !== undefined
+            ? "/ 100"
+            : undefined
+        }
+        deltaLabel={
+          stats?.avgScore === null || stats?.avgScore === undefined
+            ? "No scores yet"
+            : scoreDelta.label
+        }
+        deltaTone={
+          stats?.avgScore === null || stats?.avgScore === undefined
+            ? "neutral"
+            : scoreDelta.tone
+        }
+        detail={
+          stats?.avgScore === null || stats?.avgScore === undefined
+            ? ""
+            : scoreDelta.detail
+        }
+        isLoading={isLoading}
+        className="border-b border-border/70 lg:border-e lg:border-b-0"
+      />
+      <StatCell
+        label="Practice time"
+        value={practice.value}
+        unit={practice.unit}
+        deltaLabel={timeDelta.label}
+        deltaTone={timeDelta.tone}
+        detail={timeDelta.detail}
+        isLoading={isLoading}
+        className="border-e border-border/70"
+      />
+      <StatCell
+        label="Completion rate"
+        value={String(stats?.completionRate ?? 0)}
+        unit="%"
+        deltaLabel={completionDelta.label}
+        deltaTone={completionDelta.tone}
+        detail={completionDelta.detail}
+        isLoading={isLoading}
+      />
+    </section>
   );
 }
