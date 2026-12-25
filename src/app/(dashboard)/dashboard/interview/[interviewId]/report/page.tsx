@@ -241,8 +241,8 @@ export default function InterviewReportPage() {
             <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-foreground">
               Interview report
             </h1>
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[14px] text-muted-foreground">
-              <span className="font-medium capitalize text-foreground">
+            <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[14px] text-muted-foreground">
+              <span className="min-w-0 break-words font-medium capitalize text-foreground [overflow-wrap:anywhere]">
                 {interview.jobTitle}
               </span>
               <span aria-hidden="true">·</span>

@@ -5,7 +5,7 @@ import db from "@/lib/prisma";
 import type { Context } from "@/server/orpc";
 
 export const getAttemptInput = z.object({
-  problemId: z.string(),
+  problemId: z.string().trim().min(1).max(128),
 });
 
 export async function getAttempt({

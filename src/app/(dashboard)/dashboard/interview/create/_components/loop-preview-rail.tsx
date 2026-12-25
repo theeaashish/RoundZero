@@ -62,11 +62,11 @@ export function LoopPreviewRail({
   return (
     <aside
       aria-label="Session preview and launch"
-      className="space-y-4 lg:sticky lg:top-8"
+      className="min-w-0 space-y-4 lg:sticky lg:top-8"
     >
       {/* Concentric outer frame (18px - 8px padding = 10px inner card) */}
-      <div className="rounded-[18px] bg-[#f4f4f2] p-2 dark:bg-[#141414]">
-        <div className="overflow-hidden rounded-[10px] bg-[#121212] p-5 text-white dark:bg-[#0c0c0c]">
+      <div className="min-w-0 rounded-[18px] bg-[#f4f4f2] p-2 dark:bg-[#141414]">
+        <div className="min-w-0 overflow-hidden rounded-[10px] bg-[#121212] p-5 text-white dark:bg-[#0c0c0c]">
           {/* Interviewer header */}
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -95,11 +95,11 @@ export function LoopPreviewRail({
           </div>
 
           {/* Sample opening prompt */}
-          <div className="mt-5">
+          <div className="mt-5 min-w-0">
             <p className="text-[11.5px] text-neutral-400">
               Sample opening prompt
             </p>
-            <p className="mt-1.5 text-pretty text-[14px] font-normal leading-[1.52] tracking-[-0.01em] text-neutral-100">
+            <p className="mt-1.5 min-w-0 break-words text-pretty text-[14px] font-normal leading-[1.52] tracking-[-0.01em] text-neutral-100 [overflow-wrap:anywhere]">
               &ldquo;{samplePrompt}&rdquo;
             </p>
           </div>
@@ -142,8 +142,9 @@ export function LoopPreviewRail({
               <span className="truncate">Target role</span>
             </span>
             <span
+              title={hasRole ? jobTitle.trim() : undefined}
               className={cn(
-                "max-w-[140px] truncate font-medium",
+                "min-w-0 max-w-[140px] truncate font-medium",
                 hasRole ? "text-foreground" : "text-muted-foreground/80",
               )}
             >

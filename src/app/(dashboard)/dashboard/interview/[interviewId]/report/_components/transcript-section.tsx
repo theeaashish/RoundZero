@@ -106,7 +106,7 @@ function QAPairRow({
                     {format(new Date(pair.answer.createdAt), "h:mm a")}
                   </span>
                 </div>
-                <p className="max-w-[78ch] text-[13.5px] leading-relaxed text-foreground/90">
+                <p className="min-w-0 max-w-[78ch] break-words text-[13.5px] leading-relaxed text-foreground/90 [overflow-wrap:anywhere]">
                   {pair.answer.content || (
                     <span className="text-muted-foreground">
                       No transcript captured.
@@ -159,10 +159,10 @@ function QAPairRow({
                     {format(new Date(question.createdAt), "h:mm a")}
                   </span>
                 </div>
-                <CollapsibleTrigger className="group flex w-full cursor-pointer items-start justify-between gap-2 rounded-[6px] text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                <CollapsibleTrigger className="group flex w-full min-w-0 cursor-pointer items-start justify-between gap-2 rounded-[6px] text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                   <p
                     className={cn(
-                      "max-w-[78ch] text-[14px] leading-relaxed text-foreground",
+                      "min-w-0 max-w-[78ch] break-words text-[14px] leading-relaxed text-foreground [overflow-wrap:anywhere]",
                       !isOpen && "line-clamp-2",
                     )}
                   >
@@ -198,7 +198,7 @@ function QAPairRow({
                           {format(new Date(pair.answer.createdAt), "h:mm a")}
                         </span>
                       </div>
-                      <p className="max-w-[78ch] text-[13.5px] leading-relaxed text-foreground/90">
+                      <p className="min-w-0 max-w-[78ch] break-words text-[13.5px] leading-relaxed text-foreground/90 [overflow-wrap:anywhere]">
                         {pair.answer.content || (
                           <span className="text-muted-foreground">
                             No transcript captured.

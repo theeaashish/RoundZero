@@ -102,10 +102,10 @@ export const InterviewChat = memo(function InterviewChat({
                 {isLiveTranscriptVisible ? "You · speaking" : "You · queued"}
               </span>
             </div>
-            <div className="max-w-[85%] rounded-[14px] bg-primary/[0.08] px-4 py-2.5 md:max-w-[76%]">
+            <div className="min-w-0 max-w-[85%] rounded-[14px] bg-primary/[0.08] px-4 py-2.5 md:max-w-[76%]">
               <p
                 className={cn(
-                  "text-[14px] leading-relaxed",
+                  "break-words text-[14px] leading-relaxed [overflow-wrap:anywhere]",
                   isLiveTranscriptVisible
                     ? "text-foreground/75"
                     : "text-foreground",

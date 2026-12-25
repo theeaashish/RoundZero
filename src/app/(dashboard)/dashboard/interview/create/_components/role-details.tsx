@@ -23,10 +23,16 @@ interface RoleDetailsProps {
 }
 
 export function RoleDetails({ form }: RoleDetailsProps) {
-  const jobTitleValue = useWatch({
+  const [jobTitleValue, techStackValue] = useWatch({
     control: form.control,
-    name: "jobTitle",
+    name: ["jobTitle", "techStack"],
   });
+  const jobTitleLen = (jobTitleValue ?? "").length;
+  const techStackLen = (techStackValue ?? "").length;
+  const showJobTitleCount =
+    jobTitleLen >= Math.floor(FIELD_LIMITS.jobTitle.max * 0.8);
+  const showTechStackCount =
+    techStackLen >= Math.floor(FIELD_LIMITS.techStack.max * 0.8);
 
   return (
     <section aria-labelledby="role-section-heading" className="space-y-5">
@@ -41,9 +47,23 @@ export function RoleDetails({ form }: RoleDetailsProps) {
             name="jobTitle"
             render={({ field }) => (
               <FormItem className="space-y-2">
-                <FormLabel className="text-[13px] font-medium text-foreground">
-                  Target role
-                </FormLabel>
+                <div className="flex items-baseline justify-between gap-2">
+                  <FormLabel className="text-[13px] font-medium text-foreground">
+                    Target role
+                  </FormLabel>
+                  {showJobTitleCount && (
+                    <span
+                      className={cn(
+                        "text-[11.5px] tabular-nums",
+                        jobTitleLen >= FIELD_LIMITS.jobTitle.max
+                          ? "text-amber-600 dark:text-amber-400"
+                          : "text-muted-foreground",
+                      )}
+                    >
+                      {jobTitleLen}/{FIELD_LIMITS.jobTitle.max}
+                    </span>
+                  )}
+                </div>
                 <FormControl>
                   <Input
                     autoComplete="off"
@@ -149,12 +169,26 @@ export function RoleDetails({ form }: RoleDetailsProps) {
         name="techStack"
         render={({ field }) => (
           <FormItem className="space-y-2">
-            <FormLabel className="text-[13px] font-medium text-foreground">
-              Stack or focus{" "}
-              <span className="font-normal text-muted-foreground">
-                (optional)
-              </span>
-            </FormLabel>
+            <div className="flex items-baseline justify-between gap-2">
+              <FormLabel className="text-[13px] font-medium text-foreground">
+                Stack or focus{" "}
+                <span className="font-normal text-muted-foreground">
+                  (optional)
+                </span>
+              </FormLabel>
+              {showTechStackCount && (
+                <span
+                  className={cn(
+                    "text-[11.5px] tabular-nums",
+                    techStackLen >= FIELD_LIMITS.techStack.max
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  {techStackLen}/{FIELD_LIMITS.techStack.max}
+                </span>
+              )}
+            </div>
             <FormControl>
               <Input
                 autoComplete="off"

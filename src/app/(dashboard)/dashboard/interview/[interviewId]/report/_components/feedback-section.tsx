@@ -116,7 +116,7 @@ export function FeedbackSection({
                         current.dotClass,
                       )}
                     />
-                    <p className="max-w-[78ch] text-[13.5px] leading-relaxed text-foreground">
+                    <p className="min-w-0 max-w-[78ch] break-words text-[13.5px] leading-relaxed text-foreground [overflow-wrap:anywhere]">
                       {item}
                     </p>
                   </li>

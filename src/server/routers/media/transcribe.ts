@@ -4,10 +4,29 @@ import { z } from "zod";
 
 import { env } from "@/config/env";
 import type { Context } from "@/server/orpc";
+import { FILE_LIMITS } from "../interview/schemas";
+
+const MAX_AUDIO_BASE64_LENGTH =
+  Math.ceil((FILE_LIMITS.MAX_AUDIO_SIZE_BYTES * 4) / 3) + 1024;
 
 export const transcribeInput = z.object({
-  audio: z.string().describe("Base64 encoded audio or URL"),
-  mimetype: z.string().default("audio/wav"),
+  audio: z
+    .string()
+    .min(1)
+    .max(MAX_AUDIO_BASE64_LENGTH, "Audio payload exceeds maximum size")
+    .describe("Base64 encoded audio"),
+  mimetype: z
+    .enum([
+      "audio/wav",
+      "audio/mpeg",
+      "audio/mp3",
+      "audio/webm",
+      "audio/ogg",
+      "audio/mp4",
+      "audio/m4a",
+      "audio/flac",
+    ])
+    .default("audio/wav"),
   model: z.enum(["nova-2"]).default("nova-2"),
 });
 

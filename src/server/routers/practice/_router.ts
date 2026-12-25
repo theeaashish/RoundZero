@@ -44,7 +44,7 @@ export const practiceRouter = {
       summary: "Get Problem",
       tags: ["Practice"],
     })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: z.string().trim().min(1).max(128) }))
     .handler(getProblem),
 
   createProblem: adminProcedure

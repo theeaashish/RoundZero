@@ -97,7 +97,7 @@ export function SkillProgress({
                 <p className="text-[12px] font-medium text-foreground">
                   Next focus
                 </p>
-                <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">
+                <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted-foreground break-words [overflow-wrap:anywhere]">
                   {nextFocus}
                 </p>
               </div>

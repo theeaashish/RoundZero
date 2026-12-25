@@ -17,7 +17,7 @@ import {
 } from "./utils";
 
 export const getPresignedUrlInput = z.object({
-  filename: z.string().min(1),
+  filename: z.string().min(1).max(255),
   contentType: z.enum([
     "audio/wav",
     "audio/mpeg",
@@ -27,7 +27,7 @@ export const getPresignedUrlInput = z.object({
     "text/plain",
   ]),
   purpose: z.enum(["resume", "interview_audio"]),
-  interviewId: z.string().optional(),
+  interviewId: z.string().trim().min(1).max(128).optional(),
 });
 
 export async function getPresignedUrl({

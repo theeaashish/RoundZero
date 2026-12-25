@@ -2,6 +2,7 @@ import { ORPCError } from "@orpc/client";
 import { z } from "zod";
 
 import { extractResumeText } from "@/lib/extract-resume-text";
+import { FIELD_LIMITS } from "@/lib/zod-schemas/create-interview";
 import {
   ALLOWED_RESUME_EXTENSIONS,
   FILE_LIMITS,
@@ -10,8 +11,12 @@ import {
 } from "../interview/schemas";
 
 export const postInterviewRoleInput = z.object({
-  jobRole: z.string().min(1, "Job role is required"),
-  skills: z.array(z.string()),
+  jobRole: z
+    .string()
+    .trim()
+    .min(1, "Job role is required")
+    .max(FIELD_LIMITS.jobTitle.max),
+  skills: z.array(z.string().trim().max(80)).max(30),
   resume: resumeFileSchema,
 });
 

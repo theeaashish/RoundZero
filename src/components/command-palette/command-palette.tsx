@@ -189,6 +189,7 @@ export function CommandPalette({
               }
               aria-autocomplete="list"
               value={query}
+              maxLength={200}
               onChange={(event) => {
                 setQuery(event.target.value);
                 setActiveSource("keyboard");
@@ -258,7 +259,7 @@ export function CommandPalette({
           >
             {groups.length === 0 ? (
               <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
-                <output className="break-all text-sm font-medium text-foreground">
+                <output className="break-words [overflow-wrap:anywhere] text-sm font-medium text-foreground">
                   {isLoadingRemote
                     ? "Searching…"
                     : query.trim()

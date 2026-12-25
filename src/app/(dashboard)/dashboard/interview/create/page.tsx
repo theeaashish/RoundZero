@@ -78,6 +78,8 @@ function CreateInterviewBuilder() {
 
   const form = useForm<CreateInterviewInput>({
     resolver: zodResolver(createInterviewSchema),
+    mode: "onChange",
+    reValidateMode: "onChange",
     defaultValues: {
       jobTitle: "",
       resumeText: "",
@@ -102,7 +104,9 @@ function CreateInterviewBuilder() {
       form.setValue("type", mappedType);
     }
     if (roleParam) {
-      form.setValue("jobTitle", roleParam.slice(0, FIELD_LIMITS.jobTitle.max));
+      form.setValue("jobTitle", roleParam.slice(0, FIELD_LIMITS.jobTitle.max), {
+        shouldValidate: true,
+      });
     }
   }, [form, searchParams]);
 

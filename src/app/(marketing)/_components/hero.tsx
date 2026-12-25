@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { FIELD_LIMITS } from "@/lib/zod-schemas/create-interview";
 import { HeroBackground } from "./hero-background";
 import {
   HeroDashboard,
@@ -76,7 +77,7 @@ export function Hero() {
     SLASH_MODES.find((m) => m.id === activeId) ?? SLASH_MODES[0];
 
   const buildCreateHref = (mode: ComposerMode, value: string) => {
-    const trimmed = value.trim();
+    const trimmed = value.trim().slice(0, FIELD_LIMITS.jobTitle.max);
     const params = new URLSearchParams({ type: mode.queryType });
     if (trimmed) {
       params.set("role", trimmed);
@@ -91,7 +92,7 @@ export function Hero() {
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    const trimmed = role.trim();
+    const trimmed = role.trim().slice(0, FIELD_LIMITS.jobTitle.max);
     if (!trimmed && activeMode.emptyHref) {
       router.push(activeMode.emptyHref);
       return;
@@ -136,8 +137,11 @@ export function Hero() {
                   id="hero-role-input"
                   type="text"
                   autoComplete="off"
+                  maxLength={FIELD_LIMITS.jobTitle.max}
                   value={role}
-                  onChange={(e) => setRole(e.target.value)}
+                  onChange={(e) =>
+                    setRole(e.target.value.slice(0, FIELD_LIMITS.jobTitle.max))
+                  }
                   placeholder={activeMode.placeholder}
                   className="rz-hero-input h-8 w-full bg-transparent text-[15px] leading-snug text-neutral-950 caret-primary placeholder:text-neutral-500 focus:outline-none dark:text-neutral-50 dark:placeholder:text-neutral-400"
                 />
@@ -152,7 +156,7 @@ export function Hero() {
                     <span>Resume</span>
                   </Link>
 
-                  {/* Right: inline format selector, voice icon, and circular cobalt send */}
+                  {/* Right: inline format selector and circular cobalt send */}
                   <div className="flex min-w-0 items-center gap-1">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

@@ -358,7 +358,9 @@ export function ResumeUploader({
                     className="size-3.5 shrink-0"
                     strokeWidth={1.75}
                   />
-                  <span>{uploadState.error}</span>
+                  <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                    {uploadState.error}
+                  </span>
                 </div>
               )}
 

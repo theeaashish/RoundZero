@@ -175,11 +175,11 @@ export default async function ProblemDetailsPage({
               </span>
             </div>
 
-            <h1 className="text-balance text-[26px] font-medium leading-[1.14] tracking-[-0.03em] text-foreground sm:text-[32px]">
+            <h1 className="min-w-0 text-balance break-words [overflow-wrap:anywhere] text-[26px] font-medium leading-[1.14] tracking-[-0.03em] text-foreground sm:text-[32px]">
               {problem.title}
             </h1>
 
-            <p className="max-w-[68ch] text-[15px] leading-[1.6] text-muted-foreground">
+            <p className="max-w-[68ch] min-w-0 break-words [overflow-wrap:anywhere] text-[15px] leading-[1.6] text-muted-foreground">
               {problem.description}
             </p>
 
@@ -203,19 +203,19 @@ export default async function ProblemDetailsPage({
               aria-label="Prompt context"
               className="grid gap-6 rounded-[16px] bg-[#f7f7f5] p-6 md:grid-cols-2 md:gap-8 dark:bg-[#141414]"
             >
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <h2 className="text-[13px] font-medium text-foreground">
                   Company context
                 </h2>
-                <p className="text-[13.5px] leading-[1.58] text-muted-foreground">
+                <p className="break-words [overflow-wrap:anywhere] text-[13.5px] leading-[1.58] text-muted-foreground">
                   {spec.data.companyContext}
                 </p>
               </div>
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <h2 className="text-[13px] font-medium text-foreground">
                   Your scenario
                 </h2>
-                <p className="text-[13.5px] leading-[1.58] text-muted-foreground">
+                <p className="break-words [overflow-wrap:anywhere] text-[13.5px] leading-[1.58] text-muted-foreground">
                   {spec.data.scenario}
                 </p>
               </div>
@@ -308,7 +308,7 @@ export default async function ProblemDetailsPage({
                       <dt className="text-[12px] text-muted-foreground">
                         {metric.label}
                       </dt>
-                      <dd className="text-[13.5px] font-medium tabular-nums text-foreground">
+                      <dd className="min-w-0 break-words [overflow-wrap:anywhere] text-[13.5px] font-medium tabular-nums text-foreground">
                         {metric.value}
                       </dd>
                     </div>
@@ -456,7 +456,9 @@ function NumberedList({ title, items }: { title: string; items: string[] }) {
             <span className="mt-[2px] w-4 shrink-0 text-[12px] font-medium tabular-nums text-muted-foreground">
               {idx + 1}.
             </span>
-            <span className="min-w-0">{item}</span>
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+              {item}
+            </span>
           </li>
         ))}
       </ol>
@@ -486,7 +488,9 @@ function DotList({
               aria-hidden="true"
               className={cn("mt-[7px] size-1.5 shrink-0 rounded-full", dot)}
             />
-            <span className="min-w-0">{item}</span>
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+              {item}
+            </span>
           </li>
         ))}
       </ul>

@@ -9,8 +9,8 @@ import { S3 } from "@/lib/s3-client";
 import type { Context } from "@/server/orpc";
 
 export const synthesizeInput = z.object({
-  text: z.string().min(1),
-  voice: z.string().optional(),
+  text: z.string().trim().min(1).max(5_000),
+  voice: z.string().trim().max(100).optional(),
 });
 
 export async function synthesize({

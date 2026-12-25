@@ -54,18 +54,30 @@ export const messageRoleSchema = z.enum([
 
 export type MessageRole = z.infer<typeof messageRoleSchema>;
 
+// File size constants
+export const FILE_LIMITS = {
+  MAX_RESUME_SIZE_BYTES: 2 * 1024 * 1024, // 2 MB
+  MAX_AUDIO_SIZE_BYTES: 10 * 1024 * 1024, // 10 MB
+} as const;
+
+const MAX_RESUME_BASE64_LENGTH =
+  Math.ceil((FILE_LIMITS.MAX_RESUME_SIZE_BYTES * 4) / 3) + 1024;
+
 // Resume file schema (base64 upload)
 export const resumeFileSchema = z.object({
-  filename: z.string().min(1, "Filename is required"),
-  base64: z.string().min(1, "File content is required"),
+  filename: z.string().min(1, "Filename is required").max(255),
+  base64: z
+    .string()
+    .min(1, "File content is required")
+    .max(MAX_RESUME_BASE64_LENGTH, "File content exceeds maximum size"),
 });
 
 export type ResumeFile = z.infer<typeof resumeFileSchema>;
 
 // S3 resume reference schema
 export const s3ResumeSchema = z.object({
-  filename: z.string().min(1, "Filename is required"),
-  key: z.string().min(1, "S3 key is required"),
+  filename: z.string().min(1, "Filename is required").max(255),
+  key: z.string().min(1, "S3 key is required").max(512),
 });
 
 export type S3Resume = z.infer<typeof s3ResumeSchema>;
@@ -112,22 +124,20 @@ export type CategoryScores = z.infer<typeof categoryScoresSchema>;
 export const reportSchema = z.object({
   overallScore: z.number().min(0).max(100),
   categoryScores: categoryScoresSchema,
-  strengths: z.array(z.string()),
-  weaknesses: z.array(z.string()),
-  suggestions: z.array(z.string()),
-  summary: z.string(),
+  strengths: z.array(z.string().max(1000)).max(20),
+  weaknesses: z.array(z.string().max(1000)).max(20),
+  suggestions: z.array(z.string().max(1000)).max(20),
+  summary: z.string().max(4000),
 });
 
 export type Report = z.infer<typeof reportSchema>;
 
-// File size constants
-export const FILE_LIMITS = {
-  MAX_RESUME_SIZE_BYTES: 2 * 1024 * 1024, // 2 MB
-  MAX_AUDIO_SIZE_BYTES: 10 * 1024 * 1024, // 10 MB
-} as const;
-
 // Duration schema with non-negative constraint
-export const durationSecSchema = z.number().int().nonnegative();
+export const durationSecSchema = z
+  .number()
+  .int()
+  .nonnegative()
+  .max(60 * 60 * 24);
 
 // Allowed file extensions
 export const ALLOWED_RESUME_EXTENSIONS = [".pdf", ".docx", ".txt"] as const;

@@ -107,6 +107,8 @@ fn solution(input: Vec<i32>) -> i32 {
 `,
 };
 
+const MAX_CODE_CHARS = 50_000;
+
 interface CodeEditorProps {
   className?: string;
   isExpanded?: boolean;
@@ -177,6 +179,13 @@ export const CodeEditor = memo(function CodeEditor({
 
   const handleRun = useCallback(async () => {
     if (disabled || isSubmitting) return;
+
+    if (code.length > MAX_CODE_CHARS) {
+      setOutput(
+        `Submission is too long (${code.length.toLocaleString()} / ${MAX_CODE_CHARS.toLocaleString()} chars). Trim your code and try again.`,
+      );
+      return;
+    }
 
     if (onSubmit) {
       setIsSubmitting(true);

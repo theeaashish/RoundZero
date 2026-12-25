@@ -51,6 +51,7 @@ import {
   architectureEvaluationSchema,
 } from "@/lib/architecture-evaluation";
 import {
+  ARCHITECTURE_LIMITS,
   type ArchitectureEdgeData,
   type ArchitectureNodeData,
   architectureCanvasSchema,
@@ -352,7 +353,13 @@ function ArenaInner({
     };
   }, [getEdges, getNodes, nodes, edges, problemId]);
 
-  const onConnect = (params: Connection | Edge) =>
+  const onConnect = (params: Connection | Edge) => {
+    if (getEdges().length >= ARCHITECTURE_LIMITS.maxEdges) {
+      toast.error(
+        `Maximum of ${ARCHITECTURE_LIMITS.maxEdges} connections reached.`,
+      );
+      return;
+    }
     setEdges(
       (currentEdges) =>
         addEdge(
@@ -364,6 +371,7 @@ function ArenaInner({
           currentEdges,
         ) as Edge<ArchitectureEdgeData>[],
     );
+  };
 
   const onDragOver = (event: React.DragEvent) => {
     event.preventDefault();
@@ -375,6 +383,13 @@ function ArenaInner({
 
     const type = event.dataTransfer.getData("application/reactflow/type");
     if (!type) return;
+
+    if (getNodes().length >= ARCHITECTURE_LIMITS.maxNodes) {
+      toast.error(
+        `Maximum of ${ARCHITECTURE_LIMITS.maxNodes} components reached.`,
+      );
+      return;
+    }
 
     const position = screenToFlowPosition({
       x: event.clientX,
@@ -798,11 +813,11 @@ function ArenaInner({
               </div>
 
               <div className="cmdk-scroll min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 text-[13px]">
-                <div className="space-y-1.5">
-                  <h3 className="text-[14px] font-semibold text-foreground">
+                <div className="min-w-0 space-y-1.5">
+                  <h3 className="break-words [overflow-wrap:anywhere] text-[14px] font-semibold text-foreground">
                     {problem.title}
                   </h3>
-                  <p className="leading-relaxed text-muted-foreground">
+                  <p className="break-words [overflow-wrap:anywhere] leading-relaxed text-muted-foreground">
                     {problem.description}
                   </p>
                 </div>
@@ -821,7 +836,9 @@ function ArenaInner({
                           <span className="mt-0.5 w-4 shrink-0 text-[11px] font-medium text-muted-foreground tabular-nums">
                             {index + 1}.
                           </span>
-                          <span>{req}</span>
+                          <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                            {req}
+                          </span>
                         </li>
                       ))}
                     </ul>
@@ -840,7 +857,9 @@ function ArenaInner({
                           className="flex items-start gap-2 text-[12.5px] leading-relaxed text-foreground/90"
                         >
                           <span className="mt-1.5 size-1 shrink-0 rounded-full bg-muted-foreground/60" />
-                          <span>{req}</span>
+                          <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                            {req}
+                          </span>
                         </li>
                       ))}
                     </ul>

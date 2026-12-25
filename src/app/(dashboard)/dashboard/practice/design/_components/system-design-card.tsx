@@ -104,8 +104,8 @@ export function SystemDesignCard({ problem }: SystemDesignCardProps) {
       </div>
 
       {/* Main title & concise summary */}
-      <div className="mt-3.5 flex-1 space-y-2">
-        <h2 className="line-clamp-2 text-[16px] font-medium leading-[1.32] tracking-[-0.015em] text-foreground transition-colors group-hover:text-primary dark:group-hover:text-[#60a5fa]">
+      <div className="mt-3.5 min-w-0 flex-1 space-y-2">
+        <h2 className="line-clamp-2 min-w-0 break-words [overflow-wrap:anywhere] text-[16px] font-medium leading-[1.32] tracking-[-0.015em] text-foreground transition-colors group-hover:text-primary dark:group-hover:text-[#60a5fa]">
           <Link
             href={promptHref}
             className="after:absolute after:inset-0 after:rounded-[16px] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
@@ -114,7 +114,7 @@ export function SystemDesignCard({ problem }: SystemDesignCardProps) {
           </Link>
         </h2>
 
-        <p className="line-clamp-2 text-[13px] leading-[1.52] text-muted-foreground">
+        <p className="line-clamp-2 min-w-0 break-words [overflow-wrap:anywhere] text-[13px] leading-[1.52] text-muted-foreground">
           {problem.description}
         </p>
       </div>
@@ -125,7 +125,7 @@ export function SystemDesignCard({ problem }: SystemDesignCardProps) {
           {visibleTags.map((tag) => (
             <span
               key={tag}
-              className="rounded-md bg-[#f4f4f2] px-2 py-0.5 text-[11.5px] font-medium text-foreground/75 dark:bg-[#1a1a1a] dark:text-neutral-300"
+              className="max-w-full truncate rounded-md bg-[#f4f4f2] px-2 py-0.5 text-[11.5px] font-medium text-foreground/75 dark:bg-[#1a1a1a] dark:text-neutral-300"
             >
               {tag}
             </span>

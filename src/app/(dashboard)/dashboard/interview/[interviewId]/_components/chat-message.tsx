@@ -38,21 +38,21 @@ export const ChatMessage = memo(
 
         <div
           className={cn(
-            "flex w-full flex-col gap-2",
+            "flex w-full min-w-0 flex-col gap-2",
             isAssistant ? "items-start ps-[26px]" : "items-end",
           )}
         >
           {message.content || message.isTyping ? (
             <div
               className={cn(
-                "max-w-full",
+                "min-w-0 max-w-full",
                 isAssistant
                   ? "max-w-[70ch] text-[14.5px] leading-[1.68] text-foreground"
                   : "max-w-[85%] rounded-[14px] bg-muted/75 px-4 py-2.5 text-[14px] leading-relaxed text-foreground md:max-w-[76%]",
               )}
             >
               {message.content ? (
-                <p className="whitespace-pre-wrap">
+                <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                   {message.content}
                   {message.isTyping ? (
                     <span className="ms-1 inline-block h-3.5 w-1.5 animate-pulse rounded-[2px] bg-primary align-middle motion-reduce:animate-none" />
