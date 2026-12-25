@@ -44,16 +44,25 @@ export function useLoadTest(
   const [selectedRps, setSelectedRps] = useState<LoadTestRps>(100_000);
   const [selectedWorkload, setSelectedWorkload] =
     useState<WorkloadProfile>("MIXED");
-  const [result, setResult] = useState<SimulationResult | null>(null);
-  const [running, setRunning] = useState(false);
-  const [summaryVisible, setSummaryVisible] = useState(false);
+  const [testRun, setTestRun] = useState<{
+    result: SimulationResult;
+    signature: string;
+    workload: WorkloadProfile;
+  } | null>(null);
+  const [isRunning, setIsRunning] = useState(false);
+  const [isSummaryOpen, setIsSummaryOpen] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const runIdRef = useRef(0);
   const signature = useMemo(
     () => topologySignature(nodes, edges),
     [nodes, edges],
   );
-  const resultSignatureRef = useRef<string | null>(null);
+  const latestSignatureRef = useRef(signature);
+  const activeRun =
+    testRun !== null && testRun.signature === signature ? testRun : null;
+  const result = activeRun?.result ?? null;
+  const running = isRunning && activeRun !== null;
+  const summaryVisible = isSummaryOpen && activeRun !== null;
 
   const clearTimer = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -63,16 +72,15 @@ export function useLoadTest(
   const stop = useCallback(() => {
     runIdRef.current += 1;
     clearTimer();
-    setRunning(false);
+    setIsRunning(false);
   }, [clearTimer]);
 
   const reset = useCallback(() => {
     runIdRef.current += 1;
     clearTimer();
-    setRunning(false);
-    setSummaryVisible(false);
-    setResult(null);
-    resultSignatureRef.current = null;
+    setIsRunning(false);
+    setIsSummaryOpen(false);
+    setTestRun(null);
   }, [clearTimer]);
 
   const run = useCallback(() => {
@@ -82,26 +90,26 @@ export function useLoadTest(
     const nextResult = simulateLoadTest(nodes, edges, selectedRps, {
       workload: selectedWorkload,
     });
-    resultSignatureRef.current = signature;
-    setResult(nextResult);
-    setSummaryVisible(false);
-    setRunning(true);
+    setTestRun({
+      result: nextResult,
+      signature,
+      workload: selectedWorkload,
+    });
+    setIsSummaryOpen(false);
+    setIsRunning(true);
     timerRef.current = setTimeout(() => {
       if (runIdRef.current !== runId) return;
-      setRunning(false);
-      setSummaryVisible(true);
+      setIsRunning(false);
       timerRef.current = null;
+      if (latestSignatureRef.current === signature) {
+        setIsSummaryOpen(true);
+      }
     }, SUMMARY_REVEAL_MS);
   }, [clearTimer, edges, nodes, selectedRps, selectedWorkload, signature]);
 
   useEffect(() => {
-    if (
-      resultSignatureRef.current &&
-      resultSignatureRef.current !== signature
-    ) {
-      reset();
-    }
-  }, [reset, signature]);
+    latestSignatureRef.current = signature;
+  }, [signature]);
 
   useEffect(() => () => clearTimer(), [clearTimer]);
 
@@ -111,14 +119,17 @@ export function useLoadTest(
   }, []);
 
   const dismissSummary = useCallback(() => {
-    setSummaryVisible(false);
+    setIsSummaryOpen(false);
   }, []);
 
   const toggleSummary = useCallback(() => {
-    setSummaryVisible((prev) => !prev);
+    setIsSummaryOpen((prev) => !prev);
   }, []);
 
-  const isStale = result !== null && result.rps !== selectedRps;
+  const isStale =
+    activeRun !== null &&
+    (activeRun.result.rps !== selectedRps ||
+      activeRun.workload !== selectedWorkload);
 
   return {
     selectedRps,

@@ -2,15 +2,14 @@ import { Plus } from "lucide-react";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Button } from "@/components/ui/button";
 import { serverClient } from "@/lib/orpc-server";
 import { os_context } from "@/server/orpc";
 import { ProblemList } from "./_components/problem-list";
 
 export const metadata = {
-  title: "System Design Practice | RoundZero",
+  title: "System Design | RoundZero",
   description:
-    "Master architecture interviews with FAANG-style mock challenges",
+    "Architecture prompts with requirements, canvas workspace, and load checks.",
 };
 
 export default async function SystemDesignHubPage() {
@@ -20,28 +19,29 @@ export default async function SystemDesignHubPage() {
     redirect("/sign-in?error=session");
   }
 
-  // Fetch initial page of problems on server
   const problemsData = await serverClient.practice.getProblems({ limit: 12 });
 
   return (
-    <div className="flex flex-col gap-8 p-8 w-full animate-in fade-in duration-500">
-      {/* ── Header ── */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border/40 pb-6">
+    <div className="mx-auto w-full max-w-[1280px] space-y-6 px-5 py-6 sm:px-8 sm:py-8">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div className="space-y-1">
-          <h1 className="text-3xl font-bold tracking-tight">System Design</h1>
-          <p className="text-muted-foreground">
-            Master architecture interviews with high-quality, FAANG-level system
-            design challenges.
+          <h1 className="text-[24px] font-medium leading-[1.15] tracking-[-0.03em] text-foreground sm:text-[28px]">
+            System design
+          </h1>
+          <p className="text-[13.5px] text-muted-foreground">
+            Architecture prompts with requirements, canvas workspace, and load
+            checks.
           </p>
         </div>
 
         {context.user.role === "admin" && (
-          <Button asChild size="lg">
-            <Link href="/dashboard/interview/create">
-              <Plus className="size-5" />
-              Create Interview
-            </Link>
-          </Button>
+          <Link
+            href="/admin/design-problems/new"
+            className="btn-tactile-primary button-press-motion inline-flex h-8 w-fit items-center gap-1.5 rounded-[8px] ps-2.5 pe-3 text-[13px] font-medium whitespace-nowrap"
+          >
+            <Plus className="size-3.5" strokeWidth={2} />
+            New problem
+          </Link>
         )}
       </div>
 
