@@ -1,13 +1,13 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardHeader } from "@/components/dashboard-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { auth } from "@/lib/auth";
 
 export const metadata = {
-  title: "Dashboard | Interview AI",
+  title: "Dashboard | RoundZero",
   description: "Manage your interviews and track your progress",
 };
 
@@ -25,15 +25,17 @@ export default async function DashboardLayout({
   }
 
   return (
-    <SidebarProvider className="h-svh max-h-svh overflow-hidden">
+    <SidebarProvider
+      style={{ "--sidebar-width": "14.5rem" } as CSSProperties}
+      className="h-svh max-h-svh overflow-hidden bg-sidebar"
+    >
       <AppSidebar />
-      <SidebarInset className="bg-background min-h-0 overflow-hidden">
+      <SidebarInset className="min-h-0 overflow-hidden bg-background md:m-2 md:ms-0 md:rounded-[14px] md:border md:border-border/70 md:shadow-none">
         <DashboardHeader />
 
-        {/* Main Content */}
-        <main className="flex-1 min-h-0 flex flex-col overflow-auto">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain scroll-pt-12">
           {children}
-        </main>
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );

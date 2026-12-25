@@ -1,44 +1,106 @@
 "use client";
 
-import { Bell, Search } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { useState } from "react";
+import {
+  CommandPalette,
+  CommandPaletteTrigger,
+} from "@/components/command-palette";
+import { useSidebar } from "@/components/ui/sidebar";
 import { ModeToggle } from "@/components/ui/theme-toggle";
+import { authClient } from "@/lib/auth-client";
+
+function RoundedSidebarGlyph() {
+  return (
+    <svg viewBox="0 0 18 18" fill="none" aria-hidden="true" className="size-4">
+      <rect
+        x="2"
+        y="3"
+        width="14"
+        height="12"
+        rx="3.2"
+        stroke="currentColor"
+        strokeWidth="1.45"
+      />
+      <path
+        d="M6.75 3.75v10.5"
+        stroke="currentColor"
+        strokeWidth="1.45"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+const PAGE_TITLES: Array<{ match: (path: string) => boolean; label: string }> =
+  [
+    { match: (p) => p === "/dashboard", label: "Overview" },
+    { match: (p) => p === "/dashboard/interview", label: "History" },
+    {
+      match: (p) =>
+        p.startsWith("/dashboard/interview/") && p.endsWith("/report"),
+      label: "Interview report",
+    },
+    { match: (p) => p.startsWith("/dashboard/analytics"), label: "Analytics" },
+    {
+      match: (p) => p.startsWith("/dashboard/practice/design"),
+      label: "System design",
+    },
+    { match: (p) => p.startsWith("/dashboard/billing"), label: "Billing" },
+    { match: (p) => p.startsWith("/dashboard/settings"), label: "Settings" },
+    {
+      match: (p) => p.startsWith("/admin/design-problems"),
+      label: "Problem generator",
+    },
+  ];
 
 export function DashboardHeader() {
   const pathname = usePathname();
+  const { toggleSidebar, isMobile, open, openMobile } = useSidebar();
+  const { data: session } = authClient.useSession();
+  const [searchOpen, setSearchOpen] = useState(false);
 
-  if (pathname?.includes("/dashboard/interview/")) {
+  if (
+    pathname === "/dashboard/interview/create" ||
+    /^\/dashboard\/interview\/[^/]+$/.test(pathname ?? "") ||
+    pathname?.endsWith("/arena")
+  ) {
     return null;
   }
 
+  const currentTitle =
+    PAGE_TITLES.find((item) => item.match(pathname ?? ""))?.label ??
+    "RoundZero";
+  const isAdmin = session?.user?.role === "admin";
+
   return (
-    <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b border-border/50 bg-background/80 backdrop-blur-xl px-4">
-      <SidebarTrigger className="-ml-1 h-8 w-8 hover:bg-accent" />
-      <Separator orientation="vertical" className="h-4" />
+    <>
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border/60 bg-background px-4 sm:px-5">
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          aria-label="Toggle sidebar"
+          aria-expanded={isMobile ? openMobile : open}
+          className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] text-muted-foreground transition-colors hover:bg-black/[0.045] hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:bg-white/[0.07]"
+        >
+          <RoundedSidebarGlyph />
+        </button>
 
-      {/* Search Bar */}
-      <div className="flex-1 flex items-center max-w-md">
-        <div className="relative w-full">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search interviews, practice..."
-            className="pl-9 h-9 bg-muted/50 border-transparent focus:border-border focus:bg-background transition-colors"
-          />
+        <span className="min-w-0 truncate text-[13.5px] font-medium text-foreground">
+          {currentTitle}
+        </span>
+
+        <div className="ms-auto flex shrink-0 items-center gap-2">
+          <CommandPaletteTrigger onClick={() => setSearchOpen(true)} />
+          <ModeToggle className="size-8 rounded-[9px] hover:bg-black/[0.045] dark:hover:bg-white/[0.07]" />
         </div>
-      </div>
+      </header>
 
-      {/* Right side actions */}
-      <div className="flex items-center gap-2 ml-auto">
-        <Button variant="ghost" size="icon" className="h-9 w-9 relative">
-          <Bell className="h-4 w-4" />
-          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-primary" />
-        </Button>
-        <ModeToggle />
-      </div>
-    </header>
+      <CommandPalette
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        isAdmin={isAdmin}
+      />
+    </>
   );
 }
