@@ -8,7 +8,7 @@ import type { Context } from "@/server/orpc";
 export const transcribeInput = z.object({
   audio: z.string().describe("Base64 encoded audio or URL"),
   mimetype: z.string().default("audio/wav"),
-  model: z.string().default("nova-2"),
+  model: z.enum(["nova-2"]).default("nova-2"),
 });
 
 export async function transcribe({
@@ -30,7 +30,7 @@ export async function transcribe({
       audioBuffer,
       {
         mimetype: input.mimetype,
-        model: "nova-2",
+        model: input.model,
         smart_format: true,
         detect_language: false,
         language: "en-US",
@@ -45,7 +45,7 @@ export async function transcribe({
     const transcript =
       result?.results?.channels[0]?.alternatives[0]?.transcript || "";
     return { transcript };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[STT Transcribe] Error:", error);
     throw new ORPCError("INTERNAL_SERVER_ERROR", {
       message: "Failed to transcribe audio",

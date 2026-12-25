@@ -12,7 +12,8 @@ const createQueryClient = () =>
       },
     },
     queryCache: new QueryCache({
-      onError: (error) => {
+      onError: (error, query) => {
+        if (query.meta?.suppressErrorToast) return;
         toast.error(`Error: ${error.message}`);
       },
     }),

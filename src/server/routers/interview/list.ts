@@ -1,19 +1,34 @@
 import { ORPCError } from "@orpc/client";
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 
 import db from "@/lib/prisma";
 import type { Context } from "@/server/orpc";
-import { type InterviewStatus, interviewStatusSchema } from "./schemas";
-
-// Pagination defaults
-const DEFAULT_LIMIT = 10;
-const MAX_LIMIT = 50;
+import { interviewStatusSchema } from "./schemas";
 
 export const listInterviewsInput = z.object({
-  limit: z.number().min(1).max(MAX_LIMIT).default(DEFAULT_LIMIT),
-  offset: z.number().min(0).default(0),
+  limit: z.number().int().min(1).max(50).default(10),
+  offset: z.number().int().min(0).default(0),
   status: interviewStatusSchema.optional(),
+  search: z.string().trim().max(200).optional(),
+  sort: z.enum(["latest", "score"]).default("latest"),
 });
+
+const selection = {
+  id: true,
+  jobTitle: true,
+  type: true,
+  status: true,
+  startedAt: true,
+  endedAt: true,
+  durationSec: true,
+  report: { select: { overallScore: true } },
+} satisfies Prisma.InterviewSelect;
+
+const latestFirst: Prisma.InterviewOrderByWithRelationInput[] = [
+  { startedAt: "desc" },
+  { id: "desc" },
+];
 
 export async function listInterviews({
   input,
@@ -27,49 +42,71 @@ export async function listInterviews({
     throw new ORPCError("UNAUTHORIZED");
   }
 
-  const { limit, offset, status } = input;
-
-  const where = {
+  const { limit, offset, status, search, sort } = input;
+  const where: Prisma.InterviewWhereInput = {
     userId: user.id,
-    ...(status && { status: status as InterviewStatus }),
+    status,
+    jobTitle: search ? { contains: search, mode: "insensitive" } : undefined,
   };
 
-  const [interviews, total] = await Promise.all([
-    db.interview.findMany({
-      where,
-      orderBy: { startedAt: "desc" },
-      take: limit,
-      skip: offset,
-      select: {
-        id: true,
-        jobTitle: true,
-        type: true,
-        status: true,
-        startedAt: true,
-        endedAt: true,
-        durationSec: true,
-        report: {
-          select: {
-            overallScore: true,
+  const [interviews, total] =
+    sort === "score"
+      ? await db.$transaction(
+          async (tx) => {
+            const withScore = { ...where, report: { isNot: null } };
+            const [scoredCount, totalCount] = await Promise.all([
+              tx.interview.count({ where: withScore }),
+              tx.interview.count({ where }),
+            ]);
+
+            // Page across scored interviews first, then unscored interviews.
+            const scoredTake = Math.max(
+              0,
+              Math.min(limit, scoredCount - offset),
+            );
+            const [scored, unscored] = await Promise.all([
+              scoredTake > 0
+                ? tx.interview.findMany({
+                    where: withScore,
+                    select: selection,
+                    orderBy: [
+                      { report: { overallScore: "desc" } },
+                      ...latestFirst,
+                    ],
+                    take: scoredTake,
+                    skip: offset,
+                  })
+                : [],
+              scoredTake < limit
+                ? tx.interview.findMany({
+                    where: { ...where, report: { is: null } },
+                    select: selection,
+                    orderBy: latestFirst,
+                    take: limit - scoredTake,
+                    skip: Math.max(0, offset - scoredCount),
+                  })
+                : [],
+            ]);
+
+            return [[...scored, ...unscored], totalCount] as const;
           },
-        },
-      },
-    }),
-    db.interview.count({
-      where,
-    }),
-  ]);
+          { isolationLevel: "RepeatableRead" },
+        )
+      : await Promise.all([
+          db.interview.findMany({
+            where,
+            orderBy: latestFirst,
+            take: limit,
+            skip: offset,
+            select: selection,
+          }),
+          db.interview.count({ where }),
+        ]);
 
   return {
-    interviews: interviews.map((interview) => ({
-      id: interview.id,
-      jobTitle: interview.jobTitle,
-      type: interview.type,
-      status: interview.status,
-      startedAt: interview.startedAt,
-      endedAt: interview.endedAt,
-      durationSec: interview.durationSec,
-      score: interview.report?.overallScore ?? null,
+    interviews: interviews.map(({ report, ...interview }) => ({
+      ...interview,
+      score: report?.overallScore ?? null,
     })),
     total,
   };
